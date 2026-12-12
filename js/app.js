@@ -553,13 +553,13 @@ function sectionFrancesca() {
   const corps = h('div', {});
   const onglet = (id, lib, ic) => h('button', { type: 'button', class: 'tabbtn' + (cfg.onglet === id ? ' on' : ''), onclick: () => { cfg.onglet = id; dessine(); sauve(); } }, ico(ic, 16), lib);
   function dessine() {
-    const bar = h('div', { class: 'tabbar' }, onglet('infos', 'Informations', 'pen'), onglet('trie', 'Trié', 'check'), cfg.derniere && getClient(cfg.derniere.clientId) ? onglet('commande', 'Première commande', 'package') : null);
+    const bar = h('div', { class: 'tabbar' }, onglet('infos', '1 · Informations', 'pen'), onglet('trie', '2 · Trié', 'check'), cfg.derniere && getClient(cfg.derniere.clientId) ? onglet('commande', '3 · Commande et devis', 'package') : null);
     if (cfg.onglet === 'commande' && cfg.derniere && getClient(cfg.derniere.clientId)) { corps.replaceChildren(panneauCommande()); }
     else if (cfg.onglet === 'infos') {
       const ta = h('textarea', { class: 'fr-vrac', placeholder: 'Collez ici tout ce que vous savez du client, dans le désordre : nom, prénom, adresse, téléphone, e-mail, ce qu\'il souhaite…', 'aria-label': 'Informations du client en vrac', value: cfg.vrac || '', oninput: (e) => { cfg.vrac = e.target.value; }, onblur: sauve });
       corps.replaceChildren(ta, h('div', { class: 'actions' },
-        ib('check', 'Trier : classer les informations', () => { if (!(cfg.vrac || '').trim()) return toast('Écrivez d\'abord les informations du client.'); cfg.trie = trierInfos(cfg.vrac); cfg.onglet = 'trie'; dessine(); sauve(); }, 'pri'),
-        ib('trash', 'Tout effacer', () => { cfg.vrac = ''; ta.value = ''; sauve(); }, 'quiet')));
+        btn('check', 'Trier les informations', () => { if (!(cfg.vrac || '').trim()) return toast('Écrivez d\'abord les informations du client.'); cfg.trie = trierInfos(cfg.vrac); cfg.onglet = 'trie'; dessine(); sauve(); }, 'pri'),
+        btn('trash', 'Effacer', () => { cfg.vrac = ''; ta.value = ''; sauve(); }, 'ghost')));
     } else {
       const t = cfg.trie;
       if (!t) { corps.replaceChildren(h('div', { class: 'empty' }, ico('check', 28), h('p', { class: 's' }, 'Rien à classer pour le moment : saisissez les informations puis cliquez sur Trier.'))); }
@@ -572,7 +572,7 @@ function sectionFrancesca() {
           champ('prenom', 'Prénom'), champ('nom', 'Nom'), champ('telephone', 'Téléphone', 'tel'), champ('email', 'E-mail', 'email'),
           h('label', { class: 'full' }, 'Adresse', h('input', { value: t.adresse || '', 'aria-label': 'Adresse', oninput: (e) => { t.adresse = e.target.value; }, onblur: sauve })),
           h('label', { class: 'full' }, 'Offre souhaitée (sans tarif)', sel), h('label', { class: 'full' }, 'Autres informations', notes)),
-          h('div', { class: 'actions' }, ib('send', 'Envoyer : créer le client et sa commande', creer, 'ok')));
+          h('div', { class: 'actions' }, btn('send', 'Envoyer : créer le client et la commande', creer, 'ok')));
       }
     }
     holder.replaceChildren(bar, corps);
@@ -591,34 +591,56 @@ function sectionFrancesca() {
     await persist(); toast('Client et première commande créés ✔'); dessine();
   }
 
-  // Première commande : choisir l'offre puis envoyer le devis au client (WhatsApp ou e-mail).
+  // Première commande : choisir l'offre -> le message du devis s'affiche -> copier, WhatsApp ou e-mail.
+  const btn = (ic, lib, onclick, cls = '') => h('button', { type: 'button', class: 'btn-txt ' + cls, onclick }, ico(ic, 20), h('span', {}, lib));
   function panneauCommande() {
-    const dr = cfg.derniere, c = getClient(dr.clientId); let canal = 'WhatsApp';
-    const pick = h('div', { class: 'pick-grid' });
-    const dessinePick = () => pick.replaceChildren(...S.db.catalogue.formules.map((x) => h('button', { type: 'button', class: 'card-pick' + (x.id === dr.offreId ? ' on' : ''), title: x.contenu || x.nom, onclick: () => { dr.offreId = x.id; dessinePick(); sauve(); } },
-      h('span', { class: 'ib lg ' + (x.id === dr.offreId ? 'pri' : '') }, ico(x.ic || 'globe', 26)), h('span', { class: 'nm' }, x.nom), h('span', { class: 'pr' }, fmtMoney(x.prix)))));
-    dessinePick();
-    async function envoyerDevisClient() {
-      const f = S.db.catalogue.formules.find((x) => x.id === dr.offreId); if (!f) return toast('Choisissez d\'abord l\'offre souhaitée.');
-      const cat = S.db.catalogue; let d = S.db.devis.find((x) => x.id === dr.devisId);
+    const dr = cfg.derniere, c = getClient(dr.clientId);
+    const cat = S.db.catalogue;
+    const prepare = () => { // devis (créé une seule fois) mis à jour avec l'offre choisie
+      const f = cat.formules.find((x) => x.id === dr.offreId); if (!f) return null;
+      let d = S.db.devis.find((x) => x.id === dr.devisId);
       if (!d) { const n = S.db.devis.filter((x) => x.numero.startsWith('DEV-' + new Date().getFullYear())).length + 1;
         d = { id: uid(), numero: `DEV-${new Date().getFullYear()}-${String(n).padStart(3, '0')}`, clientId: c.id, date: today(), validite: addDays(today(), cat.validiteJours || 30), options: [], hebergement: 'annuel', remisePct: 0, prixImpose: 0,
-          acomptePct: cat.acomptePct ?? 0, couleurs: '', texteMode: 'modele', texte: TEXTE_MODELE, inclureTableau: true, statut: 'brouillon' };
-        S.db.devis.push(d); dr.devisId = d.id; }
+          acomptePct: cat.acomptePct ?? 0, couleurs: '', texteMode: 'modele', texte: TEXTE_MODELE, inclureTableau: true, statut: 'brouillon', _apercu: true }; }
       d.formuleId = f.id; d.pages = f.pagesMax > 0 ? (f.pagesMin || 1) : 0; d.options = [];
+      return { d, k: calc(d), f };
+    };
+    const ta = h('textarea', { class: 'fr-msg', 'aria-label': 'Message du devis', oninput: () => { dr.messageModifie = true; } });
+    const info = h('p', { class: 'hint' });
+    const majMessage = () => { const r = prepare(); if (!r) { ta.value = ''; ta.placeholder = '1. Choisissez l\'offre ci-dessus : le message du devis apparaît ici.'; return; } ta.value = devisMessage(r.d, c, r.k); dr.messageModifie = false; };
+    const pick = h('div', { class: 'pick-grid' });
+    const dessinePick = () => pick.replaceChildren(...cat.formules.map((x) => h('button', { type: 'button', class: 'card-pick' + (x.id === dr.offreId ? ' on' : ''), title: x.contenu || x.nom,
+      onclick: () => { dr.offreId = x.id; dessinePick(); majMessage(); sauve(); } },
+      h('span', { class: 'ib lg ' + (x.id === dr.offreId ? 'pri' : '') }, ico(x.ic || 'globe', 26)), h('span', { class: 'nm' }, x.nom), h('span', { class: 'pr' }, fmtMoney(x.prix)))));
+    dessinePick(); majMessage();
+    // Enregistre le devis et la commande avec l'offre choisie, puis exécute l'action demandée.
+    async function valider() {
+      const r = prepare(); if (!r) { toast('Choisissez d\'abord l\'offre souhaitée.'); return null; }
+      const { d, k, f } = r; delete d._apercu; if (!S.db.devis.includes(d)) { S.db.devis.push(d); dr.devisId = d.id; }
       const o = c.commandes.find((x) => x.id === dr.orderId); if (o) o.description = f.nom;
       const pj = S.db.projets.find((x) => x.clientId === c.id); if (pj) pj.nom = f.nom + ' – ' + fullName(c);
-      const k = calc(d);
-      try { await envoyer(c, canal, devisMessage(d, c, k), 'Devis ' + d.numero); d.fige = k; if (d.statut === 'brouillon') d.statut = 'envoye'; await persist(); toast('Devis prêt : envoyez-le dans l\'application ouverte ✔'); dessine(); }
+      d.fige = k; await persist(); return r;
+    }
+    const texte = (r) => (ta.value.trim() ? ta.value : devisMessage(r.d, c, r.k));
+    async function copier() {
+      const r = await valider(); if (!r) return;
+      try { await navigator.clipboard.writeText(texte(r)); } catch { ta.select(); document.execCommand('copy'); }
+      toast('Message copié : collez-le dans WhatsApp ✔');
+    }
+    async function expedier(canal) {
+      const r = await valider(); if (!r) return;
+      try { await envoyer(c, canal, texte(r), 'Devis ' + r.d.numero); if (r.d.statut === 'brouillon') r.d.statut = 'envoye'; await persist(); info.textContent = `Devis ${r.d.numero} envoyé (${canal}).`; toast('Devis prêt : envoyez-le dans l\'application ouverte ✔'); }
       catch (ex) { toast(ex.message); }
     }
     const d0 = S.db.devis.find((x) => x.id === dr.devisId);
-    return h('div', {},
-      h('p', { class: 's' }, `Client : ${fullName(c)}${c.telephone ? ' · ' + c.telephone : ''}${c.email ? ' · ' + c.email : ''}`),
-      h('div', { class: 'seg-label' }, 'Offre souhaitée'), pick,
-      d0 && h('p', { class: 'hint' }, `Devis ${d0.numero} : ${DEVIS_STATUTS[d0.statut].toLowerCase()}.`),
-      h('div', { class: 'actions', style: 'justify-content:space-between;margin-top:12px' }, canalChips(() => canal, (v) => (canal = v)),
-        h('div', { class: 'actions' }, ib('users', 'Ouvrir la fiche du client', () => (location.hash = '#/client/' + c.id), 'sm'), ib('send', 'Envoyer le devis au client', envoyerDevisClient, 'ok lg'))));
+    if (d0) info.textContent = `Devis ${d0.numero} : ${DEVIS_STATUTS[d0.statut].toLowerCase()}.`;
+    return h('div', { class: 'fr-cmd' },
+      h('div', { class: 'fr-ok' }, ico('check', 20), h('span', {}, `Commande enregistrée pour ${fullName(c)}`), btn('users', 'Fiche du client', () => (location.hash = '#/client/' + c.id), 'ghost')),
+      h('div', { class: 'fr-step' }, h('b', {}, '1'), ' Choisissez l\'offre souhaitée par le client'), pick,
+      h('div', { class: 'fr-step' }, h('b', {}, '2'), ' Vérifiez le message du devis (vous pouvez le modifier)'), ta,
+      h('div', { class: 'fr-step' }, h('b', {}, '3'), ' Envoyez-le au client'),
+      h('div', { class: 'fr-btns' }, btn('chat', 'Envoyer par WhatsApp', () => expedier('WhatsApp'), 'wa'), btn('mail', 'Envoyer par e-mail', () => expedier('E-mail'), 'ml'), btn('file', 'Copier le message', copier, 'ghost')),
+      info);
   }
   const holder = h('div', {});
   dessine();
