@@ -84,3 +84,7 @@ export async function accepterInvitation(token, motDePasse) { const { email: mai
 export async function monPrenom() { const r = await rest('jitalcrm_membres?select=prenom&email=eq.' + encodeURIComponent(sess.email)); return r?.[0]?.prenom || null; }
 export const battement = (prenom) => rest('jitalcrm_presence', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ email: String(sess.email).toLowerCase(), prenom, vu_le: new Date().toISOString() }) });
 export const presences = () => rest('jitalcrm_presence?select=prenom,vu_le');
+
+// ---- Copie chiffrée de l'espace privé (illisible sans le mot de passe ; visible seulement par son propriétaire) ----
+export const coffreLire = async () => (await rest('jitalcrm_coffres?select=ident,blob,maj_le&email=eq.' + encodeURIComponent(sess.email)))?.[0] || null;
+export const coffreEcrire = (ident, blob) => rest('jitalcrm_coffres', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ email: sess.email, ident, blob, maj_le: new Date().toISOString() }) });

@@ -167,6 +167,36 @@ function normalizeDb() {
 async function persist() {
   const blob = await encryptJson(S.key, S.db);
   const v = readVaults(); v[S.vid] = { v: 1, salt: S.salt, ...blob }; writeVaults(v);
+  planPousser();
+}
+// Copie chiffrée dans l'espace de l'équipe : on retrouve son compte sur n'importe quel appareil (iPhone, PC…).
+let pousserT = null;
+function planPousser() { clearTimeout(pousserT); pousserT = setTimeout(pousserCoffre, 2500); }
+const stampKey = () => 'jitalcrm.sync.' + S.vid;
+async function pousserCoffre() {
+  if (!S.vid || !S.ident || !commun.connected()) return;
+  try { const blob = readVaults()[S.vid]; if (!blob) return; await commun.coffreEcrire(S.ident, blob); localStorage.setItem(stampKey(), new Date().toISOString()); } catch { /* hors ligne : au prochain enregistrement */ }
+}
+async function synchroCoffre() {
+  try {
+    const r = await commun.coffreLire();
+    if (r && r.blob?.salt === S.salt && (!localStorage.getItem(stampKey()) || r.maj_le > localStorage.getItem(stampKey()))) {
+      if (localStorage.getItem(stampKey())) { // un autre appareil a une version plus récente : on la reprend
+        const db = await decryptJson(S.key, r.blob); S.db = db; normalizeDb();
+        const v = readVaults(); v[S.vid] = r.blob; writeVaults(v); localStorage.setItem(stampKey(), r.maj_le); route(); return;
+      }
+    }
+    await pousserCoffre();
+  } catch { /* pas de copie distante ou hors ligne */ }
+}
+// Nouvel appareil : on récupère l'espace chiffré avec le même identifiant et le même mot de passe.
+async function restaurerDistant(id, pw) {
+  if (!commun.configured()) return false;
+  try {
+    await commun.login(id, pw); const r = await commun.coffreLire(); if (!r) return false;
+    const v = readVaults(); v[await sha256Hex(r.ident)] = r.blob; writeVaults(v);
+    await openVault(r.ident, pw); return true;
+  } catch { return false; }
 }
 async function openVault(id, pw) {
   // Tolérant : majuscule/minuscule et espaces (le clavier iPhone met une majuscule au début) ne doivent pas bloquer.
@@ -233,9 +263,9 @@ $('#lock-form').addEventListener('submit', async (e) => {
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Adresse e-mail invalide.');
       if (pw !== $('#lock-pw2').value) throw new Error('Les deux mots de passe sont différents.');
       if (pw.length < 8) throw new Error('Mot de passe : 8 caractères minimum.');
-      await createVault(id, pw, prenom, email);
+      if (!(await restaurerDistant(id, pw))) await createVault(id, pw, prenom, email);
     } else {
-      await openVault(id, pw).catch(() => { throw new Error('Identifiant ou mot de passe incorrect.'); });
+      await openVault(id, pw).catch(async () => { if (!(await restaurerDistant(id, pw))) throw new Error('Identifiant ou mot de passe incorrect.'); });
     }
     $('#lock').hidden = true; $('#app').hidden = false; armIdle();
     { const inv = sessionStorage.getItem('jital.invit'); if (inv && !/^#\/invitation\//.test(location.hash)) location.hash = inv; }
@@ -291,7 +321,11 @@ function demarrerPresence() {
 }
 // Connexion automatique à l'espace commun (identifiants gardés dans le coffre chiffré, jamais en clair ailleurs).
 async function autoCommun() {
-  if (!commun.configured() || commun.connected()) { demarrerPresence(); return; }
+  if (!commun.configured()) { demarrerPresence(); return; }
+  if (commun.connected()) {
+    if (!S.db?.reglages?.communAcces && S.pw && S.ident) await retenirAcces(S.ident, S.pw);
+    demarrerPresence(); synchroCoffre(); return;
+  }
   const acc = S.db?.reglages?.communAcces;
   const essais = [];
   if (acc) essais.push([acc.ident, acc.pw]);
@@ -306,6 +340,7 @@ async function autoCommun() {
     if (pre) { try { await commun.rejoindre(pre, S.pw); await commun.login(pre, S.pw); await retenirAcces(pre, S.pw); } catch { /* compte déjà existant avec un autre mot de passe */ } }
   }
   demarrerPresence();
+  if (commun.connected()) synchroCoffre();
 }
 async function retenirAcces(ident, pw) { S.db.reglages ||= {}; S.db.reglages.communAcces = { ident, pw }; await persist(); }
 async function oublierAcces() { if (S.db?.reglages) delete S.db.reglages.communAcces; await persist(); }
