@@ -197,7 +197,9 @@ $('#lock-form').addEventListener('submit', async (e) => {
     } else {
       await openVault(id, pw).catch(() => { throw new Error('Identifiant ou mot de passe incorrect.'); });
     }
-    $('#lock').hidden = true; $('#app').hidden = false; armIdle(); route();
+    $('#lock').hidden = true; $('#app').hidden = false; armIdle();
+    { const inv = sessionStorage.getItem('jital.invit'); if (inv && !/^#\/invitation\//.test(location.hash)) location.hash = inv; }
+    route();
   } catch (ex) { err.textContent = ex.message; }
   finally { btn.disabled = false; }
 });
@@ -242,10 +244,11 @@ function route() {
   const hash = location.hash || '#/accueil';
   const [, base, arg] = hash.split('/');
   renderNav(base === 'client' ? '#/clients' : '#/' + (base || 'accueil'));
-  const map = { accueil: vAccueil, clients: vClients, client: () => vClient(arg), devis: () => (arg ? vDevis(arg) : vDevisListe()), tarifs: vCatalogue, commandes: vCommandes, commun: vCommun, prospection: vProspection, redaction: vRedaction, reglages: vReglages };
+  const map = { accueil: vAccueil, clients: vClients, client: () => vClient(arg), devis: () => (arg ? vDevis(arg) : vDevisListe()), tarifs: vCatalogue, commandes: vCommandes, commun: vCommun, invitation: () => vInvitation(arg), prospection: vProspection, redaction: vRedaction, reglages: vReglages };
   $('#view').replaceChildren((map[base] || vAccueil)());
   window.scrollTo(0, 0);
 }
+if (/^#\/invitation\//.test(location.hash)) sessionStorage.setItem('jital.invit', location.hash);
 addEventListener('hashchange', route);
 const refresh = async () => { await persist(); route(); };
 
@@ -549,20 +552,38 @@ async function publierCommun(projets) {
   try { await commun.upsertIgnore(projets.map((p) => commun.toRow(p, S.db.compte.prenom))); toast('Partagé avec l\'équipe ✔'); } catch { /* hors ligne : sera publié via l'espace commun */ }
 }
 
-// Invitation WhatsApp (préparée, jamais envoyée automatiquement). Le numéro n'est pas gardé.
+// Invitation WhatsApp : lien personnel à usage unique (valable 7 jours). Rien n'est envoyé automatiquement ; le numéro n'est pas gardé.
 function inviter() {
-  const lienDef = location.origin + location.pathname.replace(/index\.html$/, '');
-  openForm({ title: 'Inviter un membre', values: { lien: lienDef },
-    fields: [{ k: 'prenom', label: 'Prénom (Andy, Francesca…)', req: true }, { k: 'tel', label: 'Téléphone avec indicatif (ex. +241…)', type: 'tel', mode: 'tel', req: true },
-      { k: 'lien', label: 'Adresse de l\'application', mode: 'url', full: true, req: true }],
+  if (!commun.connected()) return toast('Connectez-vous d\'abord à l\'espace commun pour inviter.');
+  const base = location.origin + location.pathname.replace(/index\.html$/, '');
+  openForm({ title: 'Inviter un membre', values: { tel: '+212' },
+    fields: [{ k: 'prenom', label: 'Prénom (Andy, Francesca…)', req: true }, { k: 'tel', label: 'Téléphone WhatsApp avec indicatif (ex. +212…)', type: 'tel', mode: 'tel', req: true }],
     onSave: async (v) => {
       const num = digits(v.tel).replace(/^\+/, '').replace(/^00/, '');
-      if (num.length < 8 || /^0/.test(num)) return toast('Numéro avec indicatif pays, sans 0 au début (ex. +241…).');
-      const lien = safeUrl(v.lien); if (!lien) return toast('Adresse invalide.');
-      const txt = `Salut ${v.prenom} ! Voici notre outil JITAL : ${lien}\n\n1) Ouvre le lien et crée ton compte (ton identifiant + ton mot de passe à toi) : ton espace reste privé, personne d'autre n'y a accès.\n2) Pour l'espace commun (les projets conclus de l'équipe), envoie-moi ton adresse e-mail : je crée ton accès.\n\nSur téléphone, tu peux l'installer comme une application depuis le menu du navigateur.\n— ${S.db.compte.prenom || ''}`;
+      if (num.length < 8 || /^0/.test(num)) return toast('Numéro avec indicatif pays, sans 0 au début (ex. +212…).');
+      let token; try { token = await commun.creerInvitation(v.prenom.trim(), S.db.compte.prenom); } catch (ex) { return toast(ex.message); }
+      const lien = `${base}#/invitation/${token}`;
+      const txt = `Salut ${v.prenom} ! Voici JITAL, notre outil : ${lien}\n\nLe lien est personnel et ne marche qu'une fois (7 jours).\n1) Ouvre-le et crée ton espace (ton identifiant + ton mot de passe à toi) : il reste privé, personne d'autre n'y a accès.\n2) Choisis ensuite ton mot de passe pour l'espace commun (projets conclus de l'équipe).\n\nSur téléphone, tu peux l'installer comme une application (bouton Installer).\n— ${S.db.compte.prenom || ''}`;
       const w = window.open(`https://wa.me/${num}?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
       if (!w) toast('Autorisez l\'ouverture de fenêtres pour WhatsApp.'); else toast('WhatsApp ouvert : relisez puis envoyez.');
     } });
+}
+// Page ouverte depuis le lien d'invitation : choix du mot de passe de l'espace commun.
+function vInvitation(token) {
+  $('#top-title').textContent = 'Invitation';
+  const box = h('section', { class: 'card glass' }, h('h2', {}, 'Bienvenue sur JITAL'), h('p', { class: 's' }, 'Vérification du lien…'));
+  commun.verifierInvitation(token).then(({ prenom }) => {
+    const pw = h('input', { type: 'password', placeholder: '8 caractères minimum', autocomplete: 'new-password', 'aria-label': 'Mot de passe de l\'espace commun' }), err = h('div', { class: 'err' });
+    box.replaceChildren(h('h2', {}, `Bienvenue ${prenom}`),
+      h('p', { class: 's' }, `Choisissez le mot de passe de l'espace commun. Votre identifiant sera : ${prenom}.`),
+      h('div', { class: 'form' }, h('label', {}, 'Mot de passe', pw), err,
+        h('div', { class: 'actions' }, ib('check', 'Créer mon accès', async () => {
+          err.textContent = '';
+          try { await commun.accepterInvitation(token, pw.value); sessionStorage.removeItem('jital.invit'); toast('Accès créé ✔'); location.hash = '#/commun'; }
+          catch (ex) { err.textContent = ex.message; }
+        }, 'ok'))));
+  }).catch((ex) => box.replaceChildren(h('h2', {}, 'Invitation'), h('p', { class: 's' }, ex.message)));
+  return box;
 }
 function vCommun() {
   $('#top-title').textContent = 'Espace commun';
@@ -570,15 +591,15 @@ function vCommun() {
   const box = h('div', { class: 'grid' });
   if (!commun.configured()) return h('div', { class: 'empty' }, 'Espace commun non configuré.');
   if (!commun.connected()) {
-    const mail = h('input', { type: 'email', placeholder: 'e-mail', value: S.db.compte.email || '', autocomplete: 'username', 'aria-label': 'E-mail' });
+    const mail = h('input', { type: 'email', placeholder: 'identifiant (prénom) ou e-mail', value: S.db.compte.prenom || '', autocomplete: 'username', 'aria-label': 'Identifiant ou e-mail' });
     const pw = h('input', { type: 'password', placeholder: 'mot de passe de l\'espace commun', autocomplete: 'current-password', 'aria-label': 'Mot de passe' });
     const err = h('div', { class: 'err' });
     const go = (fn) => async () => { err.textContent = ''; try { const r = await fn(mail.value.trim(), pw.value); if (r === 'confirm') { err.textContent = 'Compte créé : confirmez l\'e-mail reçu, puis connectez-vous.'; return; } route(); } catch (ex) { err.textContent = ex.message; } };
     box.append(h('section', { class: 'card glass' }, h('h2', {}, 'Équipe'),
       h('p', { class: 's' }, 'Réservé à Andy, Francesca et Younes. Seuls le nom du projet, le lien, la commande, l\'avancement et la livraison sont partagés — jamais les clients.'),
-      h('div', { class: 'form' }, h('label', {}, 'E-mail', mail), h('label', {}, 'Mot de passe', pw), err,
+      h('div', { class: 'form' }, h('label', {}, 'Identifiant', mail), h('label', {}, 'Mot de passe', pw), err,
         h('div', { class: 'actions' }, ib('unlock', 'Se connecter', go(commun.login), 'pri'), ib('send', 'Inviter un membre sur WhatsApp', inviter)),
-        h('p', { class: 's' }, 'Pas encore d\'accès ? Demandez à Younes de créer votre compte équipe.'))));
+        h('p', { class: 's' }, 'Pas encore d\'accès ? Demandez une invitation WhatsApp à Younes.'))));
     return box;
   }
   const liste = h('div', { class: 'list' });

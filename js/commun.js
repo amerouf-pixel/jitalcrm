@@ -28,7 +28,13 @@ function keep(j, mail) {
   save({ access_token: j.access_token, refresh_token: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000 - 60000, email: j.user?.email || mail });
   return true;
 }
-export async function login(mail, pw) { keep(await auth('token?grant_type=password', { email: mail, password: pw }), mail); }
+// Identifiant (prénom) ou e-mail -> e-mail de connexion.
+export const identToEmail = (t) => {
+  t = String(t || '').trim();
+  if (t.includes('@')) return t;
+  return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '') + '@membres.jital.example';
+};
+export async function login(ident, pw) { const mail = identToEmail(ident); keep(await auth('token?grant_type=password', { email: mail, password: pw }), mail); }
 export async function signup(mail, pw) {
   const j = await auth('signup', { email: mail, password: pw });
   return keep(j, mail) ? 'ok' : 'confirm'; // 'confirm' : un e-mail de confirmation a été envoyé
@@ -55,3 +61,20 @@ export const remove = (id) => rest('jitalcrm_projets?id=eq.' + encodeURIComponen
 
 // Un projet local conclu -> ligne partagée (uniquement les champs autorisés).
 export const toRow = (p, par) => ({ id: p.id, nom: p.nom, lien: p.url || null, commande: p.commande || 'aucune', etape: p.etape || 'brief', livraison: p.livraison || 'a_livrer', maj_par: par || null });
+
+// ---- Invitations (lien personnel à usage unique, envoyé sur WhatsApp) ----
+const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+export async function creerInvitation(prenom, par, jours = 7) {
+  const a = new Uint8Array(24); crypto.getRandomValues(a);
+  const token = [...a].map((b) => b.toString(16).padStart(2, '0')).join('');
+  await rest('jitalcrm_invitations', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ token_hash: await sha(token), prenom, expire_le: new Date(Date.now() + jours * 864e5).toISOString(), cree_par: par || null }) });
+  return token;
+}
+async function fn(body) {
+  const r = await fetch(base() + '/functions/v1/jital-invitation', { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erreur || 'Invitation impossible.');
+  return j;
+}
+export const verifierInvitation = (token) => fn({ action: 'verifier', token });
+export async function accepterInvitation(token, motDePasse) { const { email: mail } = await fn({ action: 'creer', token, motDePasse }); await login(mail, motDePasse); return mail; }
