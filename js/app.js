@@ -529,6 +529,22 @@ async function publierCommun(projets) {
   if (!commun.connected()) return;
   try { await commun.upsertIgnore(projets.map((p) => commun.toRow(p, S.db.compte.prenom))); toast('Partagé avec l\'équipe ✔'); } catch { /* hors ligne : sera publié via l'espace commun */ }
 }
+
+// Invitation WhatsApp (préparée, jamais envoyée automatiquement). Le numéro n'est pas gardé.
+function inviter() {
+  const lienDef = location.origin + location.pathname.replace(/index\.html$/, '');
+  openForm({ title: 'Inviter un membre', values: { lien: lienDef },
+    fields: [{ k: 'prenom', label: 'Prénom (Andy, Francesca…)', req: true }, { k: 'tel', label: 'Téléphone avec indicatif (ex. +241…)', type: 'tel', mode: 'tel', req: true },
+      { k: 'lien', label: 'Adresse de l\'application', mode: 'url', full: true, req: true }],
+    onSave: async (v) => {
+      const num = digits(v.tel).replace(/^\+/, '').replace(/^00/, '');
+      if (num.length < 8 || /^0/.test(num)) return toast('Numéro avec indicatif pays, sans 0 au début (ex. +241…).');
+      const lien = safeUrl(v.lien); if (!lien) return toast('Adresse invalide.');
+      const txt = `Salut ${v.prenom} ! Voici notre outil JITALCRM : ${lien}\n\n1) Ouvre le lien et crée ton compte (ton identifiant + ton mot de passe à toi) : ton CRM reste privé, personne d'autre n'y a accès.\n2) Pour l'espace commun (les projets conclus de l'équipe), envoie-moi ton adresse e-mail : je crée ton accès.\n\nSur téléphone, tu peux l'installer comme une application depuis le menu du navigateur.\n— ${S.db.compte.prenom || ''}`;
+      const w = window.open(`https://wa.me/${num}?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
+      if (!w) toast('Autorisez l\'ouverture de fenêtres pour WhatsApp.'); else toast('WhatsApp ouvert : relisez puis envoyez.');
+    } });
+}
 function vCommun() {
   $('#top-title').textContent = 'Espace commun';
   clearInterval(communTimer);
@@ -542,7 +558,7 @@ function vCommun() {
     box.append(h('section', { class: 'card glass' }, h('h2', {}, 'Équipe'),
       h('p', { class: 's' }, 'Réservé à Andy, Francesca et Younes. Seuls le nom du projet, le lien, la commande, l\'avancement et la livraison sont partagés — jamais les clients.'),
       h('div', { class: 'form' }, h('label', {}, 'E-mail', mail), h('label', {}, 'Mot de passe', pw), err,
-        h('div', { class: 'actions' }, ib('unlock', 'Se connecter', go(commun.login), 'pri')),
+        h('div', { class: 'actions' }, ib('unlock', 'Se connecter', go(commun.login), 'pri'), ib('send', 'Inviter un membre sur WhatsApp', inviter)),
         h('p', { class: 's' }, 'Pas encore d\'accès ? Demandez à Younes de créer votre compte équipe.'))));
     return box;
   }
@@ -571,6 +587,7 @@ function vCommun() {
     liste,
     h('div', { class: 'actions' },
       conclus.length && ib('upload', 'Partager mes projets conclus avec l\'équipe', async () => { await publierCommun(conclus); charge(); }),
+      ib('send', 'Inviter un membre sur WhatsApp', inviter),
       ib('back', 'Se déconnecter de l\'espace commun', () => { commun.logout(); route(); }, 'quiet'))));
   charge(); communTimer = setInterval(() => { if (location.hash.startsWith('#/commun')) charge(); else clearInterval(communTimer); }, 8000);
   return box;
