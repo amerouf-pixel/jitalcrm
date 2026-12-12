@@ -548,8 +548,9 @@ function sectionFrancesca() {
   const corps = h('div', {});
   const onglet = (id, lib, ic) => h('button', { type: 'button', class: 'tabbtn' + (cfg.onglet === id ? ' on' : ''), onclick: () => { cfg.onglet = id; dessine(); sauve(); } }, ico(ic, 16), lib);
   function dessine() {
-    const bar = h('div', { class: 'tabbar' }, onglet('infos', 'Informations', 'pen'), onglet('trie', 'Trié', 'check'));
-    if (cfg.onglet === 'infos') {
+    const bar = h('div', { class: 'tabbar' }, onglet('infos', 'Informations', 'pen'), onglet('trie', 'Trié', 'check'), cfg.derniere && getClient(cfg.derniere.clientId) ? onglet('commande', 'Première commande', 'package') : null);
+    if (cfg.onglet === 'commande' && cfg.derniere && getClient(cfg.derniere.clientId)) { corps.replaceChildren(panneauCommande()); }
+    else if (cfg.onglet === 'infos') {
       const ta = h('textarea', { class: 'fr-vrac', placeholder: 'Collez ici tout ce que vous savez du client, dans le désordre : nom, prénom, adresse, téléphone, e-mail, ce qu\'il souhaite…', 'aria-label': 'Informations du client en vrac', value: cfg.vrac || '', oninput: (e) => { cfg.vrac = e.target.value; }, onblur: sauve });
       corps.replaceChildren(ta, h('div', { class: 'actions' },
         ib('check', 'Trier : classer les informations', () => { if (!(cfg.vrac || '').trim()) return toast('Écrivez d\'abord les informations du client.'); cfg.trie = trierInfos(cfg.vrac); cfg.onglet = 'trie'; dessine(); sauve(); }, 'pri'),
@@ -566,12 +567,12 @@ function sectionFrancesca() {
           champ('prenom', 'Prénom'), champ('nom', 'Nom'), champ('telephone', 'Téléphone', 'tel'), champ('email', 'E-mail', 'email'),
           h('label', { class: 'full' }, 'Adresse', h('input', { value: t.adresse || '', 'aria-label': 'Adresse', oninput: (e) => { t.adresse = e.target.value; }, onblur: sauve })),
           h('label', { class: 'full' }, 'Offre souhaitée (sans tarif)', sel), h('label', { class: 'full' }, 'Autres informations', notes)),
-          h('div', { class: 'actions' }, ib('send', 'Envoyer : créer le client et sa commande', envoyer, 'ok')));
+          h('div', { class: 'actions' }, ib('send', 'Envoyer : créer le client et sa commande', creer, 'ok')));
       }
     }
     holder.replaceChildren(bar, corps);
   }
-  async function envoyer() {
+  async function creer() {
     const t = cfg.trie; if (!t) return;
     if (!(t.prenom || t.nom || '').trim()) return toast('Indiquez au moins un prénom ou un nom.');
     const f = S.db.catalogue.formules.find((x) => x.id === t.offreId), offre = f ? f.nom : 'Offre à définir';
@@ -581,8 +582,38 @@ function sectionFrancesca() {
     c.commandes.push({ id: uid(), numero: 'CMD-' + String(n).padStart(3, '0'), montant: 0, description: offre, dateCommande: today(), livraison: '', statut: 'prep', suivi: '' });
     S.db.clients.push(c);
     S.db.projets.push({ id: uid(), clientId: c.id, nom: offre + ' – ' + fullName(c), url: '', statut: 'a_chiffrer', prix: 0, etape: 'brief', commande: 'passee', livraison: 'a_livrer', notes: '' });
-    cfg.vrac = ''; cfg.trie = null; cfg.onglet = 'infos';
-    await persist(); toast('Nouveau client et nouvelle commande créés ✔'); location.hash = '#/client/' + c.id;
+    cfg.vrac = ''; cfg.trie = null; cfg.onglet = 'commande'; cfg.derniere = { clientId: c.id, orderId: c.commandes[0].id, offreId: t.offreId || '', devisId: '' };
+    await persist(); toast('Client et première commande créés ✔'); dessine();
+  }
+
+  // Première commande : choisir l'offre puis envoyer le devis au client (WhatsApp ou e-mail).
+  function panneauCommande() {
+    const dr = cfg.derniere, c = getClient(dr.clientId); let canal = 'WhatsApp';
+    const pick = h('div', { class: 'pick-grid' });
+    const dessinePick = () => pick.replaceChildren(...S.db.catalogue.formules.map((x) => h('button', { type: 'button', class: 'card-pick' + (x.id === dr.offreId ? ' on' : ''), title: x.contenu || x.nom, onclick: () => { dr.offreId = x.id; dessinePick(); sauve(); } },
+      h('span', { class: 'ib lg ' + (x.id === dr.offreId ? 'pri' : '') }, ico(x.ic || 'globe', 26)), h('span', { class: 'nm' }, x.nom), h('span', { class: 'pr' }, fmtMoney(x.prix)))));
+    dessinePick();
+    async function envoyerDevisClient() {
+      const f = S.db.catalogue.formules.find((x) => x.id === dr.offreId); if (!f) return toast('Choisissez d\'abord l\'offre souhaitée.');
+      const cat = S.db.catalogue; let d = S.db.devis.find((x) => x.id === dr.devisId);
+      if (!d) { const n = S.db.devis.filter((x) => x.numero.startsWith('DEV-' + new Date().getFullYear())).length + 1;
+        d = { id: uid(), numero: `DEV-${new Date().getFullYear()}-${String(n).padStart(3, '0')}`, clientId: c.id, date: today(), validite: addDays(today(), cat.validiteJours || 30), options: [], hebergement: 'annuel', remisePct: 0, prixImpose: 0,
+          acomptePct: cat.acomptePct ?? 0, couleurs: '', texteMode: 'modele', texte: TEXTE_MODELE, inclureTableau: true, statut: 'brouillon' };
+        S.db.devis.push(d); dr.devisId = d.id; }
+      d.formuleId = f.id; d.pages = f.pagesMax > 0 ? (f.pagesMin || 1) : 0; d.options = [];
+      const o = c.commandes.find((x) => x.id === dr.orderId); if (o) o.description = f.nom;
+      const pj = S.db.projets.find((x) => x.clientId === c.id); if (pj) pj.nom = f.nom + ' – ' + fullName(c);
+      const k = calc(d);
+      try { await envoyer(c, canal, devisMessage(d, c, k), 'Devis ' + d.numero); d.fige = k; if (d.statut === 'brouillon') d.statut = 'envoye'; await persist(); toast('Devis prêt : envoyez-le dans l\'application ouverte ✔'); dessine(); }
+      catch (ex) { toast(ex.message); }
+    }
+    const d0 = S.db.devis.find((x) => x.id === dr.devisId);
+    return h('div', {},
+      h('p', { class: 's' }, `Client : ${fullName(c)}${c.telephone ? ' · ' + c.telephone : ''}${c.email ? ' · ' + c.email : ''}`),
+      h('div', { class: 'seg-label' }, 'Offre souhaitée'), pick,
+      d0 && h('p', { class: 'hint' }, `Devis ${d0.numero} : ${DEVIS_STATUTS[d0.statut].toLowerCase()}.`),
+      h('div', { class: 'actions', style: 'justify-content:space-between;margin-top:12px' }, canalChips(() => canal, (v) => (canal = v)),
+        h('div', { class: 'actions' }, ib('users', 'Ouvrir la fiche du client', () => (location.hash = '#/client/' + c.id), 'sm'), ib('send', 'Envoyer le devis au client', envoyerDevisClient, 'ok lg'))));
   }
   const holder = h('div', {});
   dessine();
