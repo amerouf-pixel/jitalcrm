@@ -284,7 +284,6 @@ function renderTop() {
   $('#top-actions').replaceChildren(
     !estInstallee() && ib('download', 'Installer l\'application sur mobile', installerApp, 'sm quiet'),
     ib('cloudUp', 'Enregistrer sur mon Drive', driveSave, 'sm quiet'),
-    ib('reset', 'Réinitialiser : tout enregistrer sur Drive puis effacer de cet appareil', driveReset, 'sm quiet'),
     ib('lock', 'Verrouiller', lockNow, 'sm quiet'));
 }
 renderTop();
@@ -1042,7 +1041,7 @@ function vReglages() {
         h('p', { class: 'note' }, 'Données chiffrées (AES-256) sur cet appareil avec votre identifiant et votre mot de passe. Personne d\'autre ne peut les lire.')),
       h('section', { class: 'card glass' }, h('h2', {}, 'Sauvegarde'),
         h('p', { class: 'hint' }, dd ? 'Dernière sauvegarde Drive : ' + new Date(dd).toLocaleString('fr-FR') : 'Pas encore sauvegardé sur Drive.'),
-        h('div', { class: 'actions' }, ib('cloudUp', 'Enregistrer sur mon Drive', driveSave, 'pri'), ib('reset', 'Réinitialiser (Drive puis effacer ici)', driveReset, 'gold'), ib('sliders', 'Identifiant client Google', driveSetup, 'sm'),
+        h('div', { class: 'actions' }, ib('cloudUp', 'Enregistrer sur mon Drive', driveSave, 'pri'), ib('sliders', 'Identifiant client Google', driveSetup, 'sm'),
           ib('download', 'Exporter un fichier chiffré', exportBackup, 'sm'), ib('upload', 'Importer un fichier chiffré', () => imp.click(), 'sm'), imp))));
 }
 
