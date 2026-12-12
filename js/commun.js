@@ -1,0 +1,54 @@
+// Espace commun (Supabase, offre gratuite). Seuls : nom du projet, lien, commande, avancement, livraison.
+// Aucune donnée client ici. L'accès est limité par RLS aux e-mails de la table jitalcrm_membres.
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+
+const SKEY = 'jitalcrm.commun.session';
+let sess = null;
+try { sess = JSON.parse(sessionStorage.getItem(SKEY) || 'null'); } catch { sess = null; }
+
+const save = (s) => { sess = s; if (s) sessionStorage.setItem(SKEY, JSON.stringify(s)); else sessionStorage.removeItem(SKEY); };
+const base = () => SUPABASE_URL.replace(/\/$/, '');
+const hdr = (tok) => ({ apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + (tok || SUPABASE_ANON_KEY), 'Content-Type': 'application/json' });
+
+export const configured = () => !!(SUPABASE_URL && SUPABASE_ANON_KEY);
+export const email = () => sess?.email || '';
+export const connected = () => !!sess?.access_token;
+
+async function auth(path, body) {
+  const r = await fetch(base() + '/auth/v1/' + path, { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.msg || j.error_description || j.message || 'Connexion refusée.');
+  return j;
+}
+function keep(j, mail) {
+  if (!j.access_token) return false;
+  save({ access_token: j.access_token, refresh_token: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000 - 60000, email: j.user?.email || mail });
+  return true;
+}
+export async function login(mail, pw) { keep(await auth('token?grant_type=password', { email: mail, password: pw }), mail); }
+export async function signup(mail, pw) {
+  const j = await auth('signup', { email: mail, password: pw });
+  return keep(j, mail) ? 'ok' : 'confirm'; // 'confirm' : un e-mail de confirmation a été envoyé
+}
+export const logout = () => save(null);
+
+async function token() {
+  if (!sess) throw new Error('NON_CONNECTE');
+  if (Date.now() > sess.exp) {
+    try { keep(await auth('token?grant_type=refresh_token', { refresh_token: sess.refresh_token }), sess.email); } catch { save(null); throw new Error('NON_CONNECTE'); }
+  }
+  return sess.access_token;
+}
+async function rest(path, opt = {}) {
+  const r = await fetch(base() + '/rest/v1/' + path, { ...opt, headers: { ...hdr(await token()), ...(opt.headers || {}) } });
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.message || 'Erreur ' + r.status); }
+  return r.status === 204 ? null : r.json().catch(() => null);
+}
+
+export const list = () => rest('jitalcrm_projets?select=*&order=maj_le.desc');
+export const upsertIgnore = (rows) => rest('jitalcrm_projets', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify(rows) });
+export const update = (id, patch, par) => rest('jitalcrm_projets?id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ ...patch, maj_par: par || null, maj_le: new Date().toISOString() }) });
+export const remove = (id) => rest('jitalcrm_projets?id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+
+// Un projet local conclu -> ligne partagée (uniquement les champs autorisés).
+export const toRow = (p, par) => ({ id: p.id, nom: p.nom, lien: p.url || null, commande: p.commande || 'aucune', etape: p.etape || 'brief', livraison: p.livraison || 'a_livrer', maj_par: par || null });
