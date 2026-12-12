@@ -375,6 +375,22 @@ function sectionNotes() {
       : h('div', { class: 'empty' }, ico('pen', 28), ib('plus', 'Ajouter une première note', () => editNote(null), 'pri')));
 }
 
+// ---------- récapitulatif des tarifs (accueil) : reflète toujours les tarifs en vigueur ----------
+function sectionTarifs() {
+  const cat = S.db.catalogue, sites = cat.formules.filter((f) => !f.appli), applis = cat.formules.filter((f) => f.appli);
+  const nomCourt = (n) => n.replace(/^(Pack|Appli) \d+ – /, '');
+  const table = (titre, liste, avecHeb) => h('div', { class: 'tarif-bloc' }, h('h3', {}, titre),
+    h('table', { class: 'tarifs' }, h('thead', {}, h('tr', {}, h('th', {}, 'Pack'), h('th', {}, 'Prix'), avecHeb && h('th', {}, 'Hébergement / an (dès la 2e année)'))),
+      h('tbody', {}, liste.map((f) => h('tr', {}, h('td', {}, nomCourt(f.nom)), h('td', { class: 'pr' }, fmtMoney(f.prix)),
+        avecHeb && h('td', {}, f.hebAn2 ? fmtMoney(f.hebAn2) + (f.hebMois ? ' · ' + fmtMoney(f.hebMois) + ' / mois' : '') : '—'))))));
+  const seo = cat.options.find((o) => o.seo);
+  return h('section', { class: 'card glass tarifs-card' },
+    h('h2', {}, h('span', {}, 'Tarifs en vigueur', cat.majLe && h('span', { class: 'maj' }, ' · mis à jour le ' + fmtDate(cat.majLe))), ib('tag', 'Modifier mes tarifs', () => (location.hash = '#/tarifs'), 'sm')),
+    h('div', { class: 'grid two' }, table('Sites web', sites, true), table('Applications', applis, false)),
+    h('div', { class: 'tarif-pied' }, seo && h('span', {}, `Option ${seo.nom.split(' (')[0]} : ${fmtMoney(seo.prix)}`), cat.conditionPaiement && h('span', {}, cat.conditionPaiement),
+      applis.length ? h('span', {}, 'Applications : hébergement payant, frais Google Play et Apple à la charge du client.') : null));
+}
+
 function vAccueil() {
   $('#top-title').textContent = 'Bonjour ' + (S.db.compte.prenom || '') + ' 👋';
   const orders = allOrders(), enCours = orders.filter((o) => o.statut !== 'liv'), mois = today().slice(0, 7);
@@ -394,11 +410,13 @@ function vAccueil() {
       h('section', { class: 'card glass' }, h('h2', {}, 'À suivre (livraisons)'),
         aSuivre.length ? h('div', { class: 'list' }, aSuivre.map(orderRow)) : h('div', { class: 'empty' }, ico('truck', 28)))),
     h('div', { style: 'height:14px' }),
-    h('section', { class: 'card glass' }, h('h2', {}, 'Derniers messages'),
+    h('div', { class: 'grid two compact' },
+      h('section', { class: 'card glass' }, h('h2', {}, 'Derniers messages'),
       recents.length ? h('div', { class: 'list' }, recents.map((m) => h('button', { class: 'row', onclick: () => (location.hash = '#/client/' + m.client.id) },
         h('div', { class: 'avatar' }, initials(m.client)),
         h('div', { class: 'grow' }, h('div', { class: 't' }, fullName(m.client)), h('div', { class: 's' }, `${m.titre} · ${m.canal} · ${fmtDate(m.date)}`))))) : h('div', { class: 'empty' }, ico('chat', 28))),
-    h('div', { style: 'height:14px' }), sectionNotes());
+      sectionNotes()),
+    h('div', { style: 'height:14px' }), sectionTarifs());
 }
 function orderRow(o) {
   return h('button', { class: 'row', onclick: () => (location.hash = '#/client/' + o.client.id) }, h('div', { class: 'avatar' }, initials(o.client)),
@@ -881,7 +899,7 @@ function vCatalogue() {
       w.options.map((o) => h('div', { class: 'cat-row opts' }, txt(o, 'nom', 'Nom'), num(o, 'prix', 'Prix (FCFA)'), h('span'), ib('trash', 'Supprimer cette option', () => { w.options = w.options.filter((x) => x !== o); draw(); }, 'dng sm')))));
   draw();
   return h('div', {}, h('div', { class: 'bar' }, ib('back', 'Retour aux devis', () => (location.hash = '#/devis'), 'sm'),
-    ib('check', 'Valider mes tarifs', async () => { w.valide = true; w.v = 2; S.db.catalogue = w; await persist(); toast('Tarifs enregistrés ✔'); location.hash = '#/devis'; }, 'ok lg')),
+    ib('check', 'Valider mes tarifs', async () => { w.valide = true; w.v = 2; w.majLe = today(); S.db.catalogue = w; await persist(); toast('Tarifs enregistrés ✔'); location.hash = '#/devis'; }, 'ok lg')),
     !S.db.catalogue.valide && h('div', { class: 'banner' }, ico('alert', 24), 'Vérifiez ces tarifs, puis validez.'), box);
 }
 

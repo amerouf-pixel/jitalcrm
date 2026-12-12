@@ -261,3 +261,27 @@ textarea { min-height: 120px; resize: vertical; }
   .row .t { white-space: normal; }
 }
 .content, .view { min-width: 0; }
+
+/* ====== Fond un peu plus sombre ====== */
+:root { --bg: #bcc7dd; --muted: #4a5873; --line: rgba(30, 48, 92, 0.18); }
+.bg-grid {
+  background:
+    radial-gradient(900px 520px at 90% -10%, rgba(124, 77, 255, 0.20), transparent 60%),
+    radial-gradient(800px 520px at -10% 110%, rgba(47, 107, 255, 0.20), transparent 60%),
+    linear-gradient(rgba(20, 36, 80, 0.06) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgba(20, 36, 80, 0.06) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(180deg, #c6d0e4 0%, #aebad4 100%);
+}
+.glass { background: rgba(255, 255, 255, 0.92); box-shadow: 0 6px 24px rgba(20, 36, 80, 0.16); }
+.top-title { color: #121c33; }
+
+/* Récapitulatif des tarifs */
+.tarifs-card .maj { font-weight: 500; font-size: .78rem; color: var(--muted); }
+.tarif-bloc h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; }
+table.tarifs { width: 100%; border-collapse: collapse; font-size: .85rem; }
+table.tarifs th { text-align: left; font-size: .7rem; font-weight: 650; color: var(--muted); padding: 4px 8px; border-bottom: 1px solid var(--line); }
+table.tarifs td { padding: 7px 8px; border-bottom: 1px solid rgba(30, 48, 92, .08); }
+table.tarifs td.pr { font-weight: 700; white-space: nowrap; color: #1b3fa8; }
+table.tarifs tbody tr:last-child td { border-bottom: 0; }
+.tarif-pied { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: .78rem; color: var(--muted); }
+.grid.two.compact .empty { padding: 14px; } .grid.two.compact .list { max-height: 220px; overflow: auto; }
