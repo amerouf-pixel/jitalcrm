@@ -1,4 +1,4 @@
-# JITALCRM
+# JITAL
 
 CRM privé et installable (PC + mobile) pour Andy, Francesca et Younes.
 
@@ -27,7 +27,7 @@ L'application doit être servie en HTTPS (ou `localhost`) : le chiffrement, l'in
 
 ## Brancher Google Drive (une seule fois)
 
-Créer dans Google Cloud Console un « ID client OAuth » de type *Application Web* (origine = l'adresse de JITALCRM, API Google Drive activée), puis le saisir dans l'application (icône Drive) ou dans `js/config.js`. Chacun se connecte ensuite avec son propre compte Google. Scope demandé : `drive.appdata` uniquement.
+Créer dans Google Cloud Console un « ID client OAuth » de type *Application Web* (origine = l'adresse de JITAL, API Google Drive activée), puis le saisir dans l'application (icône Drive) ou dans `js/config.js`. Chacun se connecte ensuite avec son propre compte Google. Scope demandé : `drive.appdata` uniquement.
 
 ## Règle d'or pour GitHub
 

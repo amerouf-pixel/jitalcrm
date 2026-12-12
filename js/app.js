@@ -5,7 +5,7 @@ import * as drive from './drive.js';
 import * as commun from './commun.js';
 
 /* ------------------------------------------------------------------ *
- *  JITALCRM — CRM privé. Un coffre chiffré PAR personne (Andy, Francesca,
+ *  JITAL — CRM privé. Un coffre chiffré PAR personne (Andy, Francesca,
  *  Younes…) : chacun est l'administrateur de son compte, personne ne peut
  *  ouvrir le compte d'un autre.
  * ------------------------------------------------------------------ */
@@ -249,22 +249,41 @@ function route() {
 addEventListener('hashchange', route);
 const refresh = async () => { await persist(); route(); };
 
+
+// ---------- installation sur mobile / PC ----------
+let installEvt = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
+addEventListener('appinstalled', () => { installEvt = null; renderTop(); toast('JITAL installée ✔'); });
+const estInstallee = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+async function installerApp() {
+  if (installEvt) { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; return; }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), dlg = $('#dlg'); dlg.replaceChildren();
+  const etapes = ios ? ['Ouvrez cette page dans Safari.', 'Touchez le bouton Partager (carré avec une flèche vers le haut).', 'Choisissez « Sur l\'écran d\'accueil », puis « Ajouter ».']
+    : ['Ouvrez cette page dans Chrome (ou Edge).', 'Touchez le menu ⋮ en haut à droite.', 'Choisissez « Installer l\'application » (ou « Ajouter à l\'écran d\'accueil »).'];
+  dlg.append(h('div', {}, h('h2', {}, 'Installer JITAL'), h('img', { src: 'icons/icon-192.png', alt: 'JITAL', width: 72, height: 72, style: 'border-radius:18px;display:block;margin:6px 0 10px' }),
+    h('ol', { class: 'hint' }, etapes.map((t) => h('li', {}, t))), h('p', { class: 'hint' }, 'L\'icône JITAL apparaîtra ensuite sur votre écran, comme une application.'),
+    h('div', { class: 'dlg-actions' }, ib('check', 'Compris', () => dlg.close(), 'ok'))));
+  dlg.showModal();
+}
+
 // Boutons discrets en haut : enregistrer sur Drive / réinitialiser / verrouiller
 function renderTop() {
   $('#top-actions').replaceChildren(
+    !estInstallee() && ib('download', 'Installer l\'application sur mobile', installerApp, 'sm quiet'),
     ib('cloudUp', 'Enregistrer sur mon Drive', driveSave, 'sm quiet'),
     ib('reset', 'Réinitialiser : tout enregistrer sur Drive puis effacer de cet appareil', driveReset, 'sm quiet'),
     ib('lock', 'Verrouiller', lockNow, 'sm quiet'));
 }
 renderTop();
 $('#btn-lock-slot').append(ib('lock', 'Verrouiller', lockNow));
+if (!estInstallee()) $('.lock-card').append(h('div', { style: 'text-align:center;margin-top:14px' }, ib('download', 'Installer l\'application sur mobile', installerApp, 'sm quiet')));
 
 // ---------- Drive : enregistrer / réinitialiser ----------
 function driveSetup() {
   const dlg = $('#dlg'); dlg.replaceChildren();
   const inp = h('input', { value: drive.getClientId(), placeholder: 'xxxxxxxx.apps.googleusercontent.com', 'aria-label': 'Identifiant client Google' });
   dlg.append(h('div', {}, h('h2', {}, 'Connecter Google Drive'),
-    h('p', { class: 'hint' }, 'Une seule fois : l\'identifiant client OAuth Google de l\'application (Google Cloud Console → Identifiants → « ID client OAuth » de type Application Web, origine = l\'adresse de JITALCRM, API Google Drive activée). Chacun se connecte ensuite avec son propre compte Google.'),
+    h('p', { class: 'hint' }, 'Une seule fois : l\'identifiant client OAuth Google de l\'application (Google Cloud Console → Identifiants → « ID client OAuth » de type Application Web, origine = l\'adresse de JITAL, API Google Drive activée). Chacun se connecte ensuite avec son propre compte Google.'),
     h('label', {}, 'Identifiant client Google', inp),
     h('div', { class: 'dlg-actions' }, ib('x', 'Annuler', () => dlg.close()), ib('check', 'Enregistrer', () => { drive.setClientId(inp.value); dlg.close(); toast('Enregistré : cliquez à nouveau sur l\'icône Drive.'); }, 'ok'))));
   dlg.showModal();
@@ -540,7 +559,7 @@ function inviter() {
       const num = digits(v.tel).replace(/^\+/, '').replace(/^00/, '');
       if (num.length < 8 || /^0/.test(num)) return toast('Numéro avec indicatif pays, sans 0 au début (ex. +241…).');
       const lien = safeUrl(v.lien); if (!lien) return toast('Adresse invalide.');
-      const txt = `Salut ${v.prenom} ! Voici notre outil JITALCRM : ${lien}\n\n1) Ouvre le lien et crée ton compte (ton identifiant + ton mot de passe à toi) : ton CRM reste privé, personne d'autre n'y a accès.\n2) Pour l'espace commun (les projets conclus de l'équipe), envoie-moi ton adresse e-mail : je crée ton accès.\n\nSur téléphone, tu peux l'installer comme une application depuis le menu du navigateur.\n— ${S.db.compte.prenom || ''}`;
+      const txt = `Salut ${v.prenom} ! Voici notre outil JITAL : ${lien}\n\n1) Ouvre le lien et crée ton compte (ton identifiant + ton mot de passe à toi) : ton espace reste privé, personne d'autre n'y a accès.\n2) Pour l'espace commun (les projets conclus de l'équipe), envoie-moi ton adresse e-mail : je crée ton accès.\n\nSur téléphone, tu peux l'installer comme une application depuis le menu du navigateur.\n— ${S.db.compte.prenom || ''}`;
       const w = window.open(`https://wa.me/${num}?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
       if (!w) toast('Autorisez l\'ouverture de fenêtres pour WhatsApp.'); else toast('WhatsApp ouvert : relisez puis envoyez.');
     } });

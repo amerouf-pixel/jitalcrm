@@ -1,5 +1,5 @@
 // Réglages de l'application (aucun secret ici).
-export const APP_NAME = 'JITALCRM';
+export const APP_NAME = 'JITAL';
 // Identifiant client OAuth Google (public). À créer une fois dans Google Cloud Console
 // (type « Application Web », origine JavaScript = l'adresse de l'application).
 // Il peut aussi être saisi dans l'application (icône Drive) sans toucher au code.
