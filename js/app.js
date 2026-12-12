@@ -70,7 +70,7 @@ const DEFAULT_TEMPLATES = [
 ];
 // Grille « 10JITAL — Packs Gabon, prix clients » (v2). Prix en FCFA, modifiables dans « Mes tarifs ».
 const DEFAULT_CATALOGUE = () => ({
-  v: 2, valide: true,
+  v: 2, valide: true, appsAjoutees: true,
   entreprise: { nom: '10JITAL', contact: 'Casablanca • Libreville' },
   acomptePct: 0, validiteJours: 30,
   conditionPaiement: 'Vous ne payez que si vous êtes satisfait.',
@@ -79,6 +79,9 @@ const DEFAULT_CATALOGUE = () => ({
     { id: 'p2', ic: 'layers', nom: 'Pack 2 – Site Vitrine', contenu: 'Accueil, Produits, À propos, Contact', prix: 120000, pagesMin: 3, pagesMax: 5, hebAn1: 22500, hebMois: 2500, hebAn2: 25000, delai: 0 },
     { id: 'p3', ic: 'cart', nom: 'Pack 3 – Boutique en ligne', contenu: 'Catalogue + panier, commande via WhatsApp', prix: 200000, pagesMin: 0, pagesMax: 0, hebAn1: 31500, hebMois: 3500, hebAn2: 35000, delai: 0 },
     { id: 'p4', ic: 'star', nom: 'Pack 4 – Site Premium', contenu: 'Pack 3 + blog + galerie + référencement Google inclus', prix: 300000, pagesMin: 0, pagesMax: 0, hebAn1: 40500, hebMois: 4500, hebAn2: 45000, delai: 0, seoInclus: true },
+  { id: 'a1', ic: 'globe', appli: true, nom: 'Appli 1 – Web seule / Vitrine', contenu: 'le client regarde le catalogue, clique sur le bouton WhatsApp et commande en parlant à quelqu\'un sur WhatsApp', prix: 300000, prixDh: 5000, pagesMin: 0, pagesMax: 0, hebAn1: 0, hebMois: 0, hebAn2: 0, delai: 0 },
+  { id: 'a2', ic: 'cart', appli: true, nom: 'Appli 2 – Réservation / Commande', contenu: 'le client cherche, met dans le panier, met son nom et son adresse, choisit livraison ou retrait, clique sur Commander. Paiement à côté : espèces ou transfert', prix: 550000, prixDh: 9000, pagesMin: 0, pagesMax: 0, hebAn1: 0, hebMois: 0, hebAn2: 0, delai: 0 },
+  { id: 'a3', ic: 'star', appli: true, nom: 'Appli 3 – Complète avec paiement', contenu: 'tout du Pack 2 + paiement en ligne dans l\'appli (Airtel Money / Moov Money / carte) + suivi : Reçue > Préparée > En livraison > Livrée', prix: 900000, prixDh: 15000, pagesMin: 0, pagesMax: 0, hebAn1: 0, hebMois: 0, hebAn2: 0, delai: 0 },
   ],
   options: [{ id: 'seo', seo: true, nom: 'Référencement SEO (pour être trouvé sur Google)', prix: 60000 }],
 });
@@ -130,6 +133,7 @@ function normalizeDb() {
   d.clients ||= []; d.projets ||= []; d.devis ||= []; d.notes ||= []; d.prospects ||= [];
   d.templates ||= structuredClone(DEFAULT_TEMPLATES); d.catalogue ||= DEFAULT_CATALOGUE();
   if (d.catalogue.v !== 2 && !d.catalogue.valide) d.catalogue = DEFAULT_CATALOGUE();
+  if (!d.catalogue.appsAjoutees) { for (const f of DEFAULT_CATALOGUE().formules.filter((x) => x.appli)) if (!d.catalogue.formules.some((x) => x.id === f.id)) d.catalogue.formules.push(f); d.catalogue.appsAjoutees = true; }
   d.reglages ||= { verrouMinutes: 5 }; d.compte ||= { prenom: '', email: '', emailVerifie: false };
 }
 async function persist() {
@@ -689,7 +693,8 @@ function calc(d) {
   if (d.prixImpose > 0) total = d.prixImpose;
   const acompte = Math.round((total * (d.acomptePct || 0)) / 100);
   // L'hébergement est présenté à part du prix du site (comme sur la grille).
-  const heb = !f || d.hebergement === 'aucun' ? { txt: 'Hébergement : non inclus.', court: '—' }
+  const heb = f?.appli ? { txt: 'Hébergement payant ; frais Google Play et Apple à la charge du client.', court: '—' }
+    : !f || d.hebergement === 'aucun' ? { txt: 'Hébergement : non inclus.', court: '—' }
     : d.hebergement === 'mensuel' ? { txt: `Hébergement : ${fmtMoney(f.hebMois)} par mois, 1er mois offert.`, court: fmtMoney(f.hebMois) + ' / mois' }
     : { txt: `Hébergement 1re année : ${fmtMoney(f.hebAn1)} (1er mois offert), puis ${fmtMoney(f.hebAn2)} par an.`, court: fmtMoney(f.hebAn1) + ' / an' };
   const paiement = d.acomptePct > 0 ? `Acompte de ${fmtMoney(acompte)} (${d.acomptePct} %) à la commande, le solde à la livraison.` : (cat.conditionPaiement || '');
@@ -773,8 +778,8 @@ function vDevis(id) {
       f && f.pagesMax > 0 && f.pagesMax > (f.pagesMin || 1) ? [h('div', { class: 'seg-label' }, `Nombre de pages (${f.pagesMin} à ${f.pagesMax})`),
         h('div', { class: 'stepper', style: 'margin-bottom:14px' }, ib('minus', 'Moins de pages', () => { d.pages = Math.max(f.pagesMin || 1, d.pages - 1); redraw(); }, 'sm'), h('b', {}, d.pages),
           ib('plus', 'Plus de pages', () => { d.pages = Math.min(f.pagesMax, d.pages + 1); redraw(); }, 'sm'))] : null,
-      h('div', { class: 'seg-label' }, 'Hébergement'),
-      h('div', { class: 'seg' }, [['aucun', 'x', 'Sans hébergement'], ['annuel', 'cloudUp', 'Hébergement à l\'année (1er mois offert)'], ['mensuel', 'clock', 'Hébergement au mois (1er mois offert)']]
+      !f?.appli && h('div', { class: 'seg-label' }, 'Hébergement'),
+      !f?.appli && h('div', { class: 'seg' }, [['aucun', 'x', 'Sans hébergement'], ['annuel', 'cloudUp', 'Hébergement à l\'année (1er mois offert)'], ['mensuel', 'clock', 'Hébergement au mois (1er mois offert)']]
         .map(([v, icn, l]) => ib(icn, l, () => { d.hebergement = v; redraw(); }, d.hebergement === v ? 'on' : ''))),
       h('div', { class: 'seg-label' }, 'Options'),
       h('div', { class: 'list', style: 'margin-bottom:14px' }, cat.options.filter((o) => !(o.seo && f?.seoInclus)).map((o) => {
