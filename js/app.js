@@ -227,7 +227,7 @@ $('#lock-restore').addEventListener('click', async () => {
 // ---------- navigation ----------
 const NAV = [
   { r: '#/accueil', ic: 'home', l: 'Accueil' }, { r: '#/clients', ic: 'users', l: 'Clients' }, { r: '#/devis', ic: 'file', l: 'Devis' },
-  { r: '#/commandes', ic: 'package', l: 'Commandes' }, { r: '#/commun', ic: 'layers', l: 'Espace commun' }, { r: '#/prospection', ic: 'target', l: 'Prospection' },
+  { r: '#/commandes', ic: 'package', l: 'Commandes' }, { r: '#/commun', ic: 'layers', l: 'Espace commun', c: 'Équipe' }, { r: '#/prospection', ic: 'target', l: 'Prospection', c: 'Prospects' },
   { r: '#/redaction', ic: 'pen', l: 'Rédaction' }, { r: '#/reglages', ic: 'sliders', l: 'Réglages' },
 ];
 function renderNav(active) {
@@ -235,7 +235,7 @@ function renderNav(active) {
   side.replaceChildren(); bot.replaceChildren();
   for (const n of NAV) {
     const on = active.startsWith(n.r), go = () => { location.hash = n.r; };
-    const mk = () => h('div', { class: 'nav-item' }, ib(n.ic, n.l, go, on ? 'on' : ''), h('span', { class: 'cap' }, on ? n.l : ''));
+    const mk = () => h('div', { class: 'nav-item' }, ib(n.ic, n.l, go, on ? 'on' : ''), h('span', { class: 'cap' + (on ? ' on' : '') }, n.c || n.l));
     side.append(mk()); bot.append(mk());
   }
 }
@@ -348,6 +348,29 @@ const allOrders = () => S.db.clients.flatMap((c) => (c.commandes || []).map((o) 
 const getDevis = (id) => S.db.devis.find((d) => d.id === id);
 
 // ---------- accueil ----------
+
+// ---------- notes (accueil) : privées, dans le coffre chiffré ----------
+function editNote(n) {
+  openForm({ title: n ? 'Modifier la note' : 'Nouvelle note', fields: [{ k: 'texte', label: 'Note', type: 'textarea', full: true, req: true }], values: n ? { texte: n.texte } : {},
+    onSave: async (v) => {
+      S.db.notes = S.db.notes || [];
+      if (n) { n.texte = v.texte.trim(); n.modifieLe = today(); } else S.db.notes.unshift({ id: uid(), texte: v.texte.trim(), date: today() });
+      await refresh(); toast('Note enregistrée ✔');
+    } });
+}
+async function supprimerNote(n) {
+  if (!confirm('Supprimer cette note ?')) return;
+  S.db.notes = (S.db.notes || []).filter((x) => x.id !== n.id); await refresh(); toast('Note supprimée');
+}
+function sectionNotes() {
+  const notes = S.db.notes || [];
+  return h('section', { class: 'card glass' }, h('h2', {}, h('span', {}, 'Notes'), ib('plus', 'Ajouter une note', () => editNote(null), 'pri sm')),
+    notes.length ? h('div', { class: 'list' }, notes.map((n) => h('div', { class: 'row static' },
+      h('div', { class: 'grow' }, h('div', { style: 'white-space:pre-wrap' }, n.texte), h('div', { class: 's' }, fmtDate(n.date) + (n.modifieLe ? ' · modifiée ' + fmtDate(n.modifieLe) : ''))),
+      h('div', { class: 'actions' }, ib('edit', 'Modifier la note', () => editNote(n), 'sm'), ib('trash', 'Supprimer la note', () => supprimerNote(n), 'dng sm')))))
+      : h('div', { class: 'empty' }, ico('pen', 28), ib('plus', 'Ajouter une première note', () => editNote(null), 'pri')));
+}
+
 function vAccueil() {
   $('#top-title').textContent = 'Bonjour ' + (S.db.compte.prenom || '') + ' 👋';
   const orders = allOrders(), enCours = orders.filter((o) => o.statut !== 'liv'), mois = today().slice(0, 7);
@@ -357,10 +380,10 @@ function vAccueil() {
   const aChiffrer = S.db.projets.filter((p) => p.statut !== 'conclu').slice(0, 6);
   const recents = S.db.clients.flatMap((c) => (c.messages || []).map((m) => ({ ...m, client: c }))).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   const stat = (icon, cls, n, label, go) => h('button', { class: 'card glass stat', title: label, 'aria-label': label + ' : ' + n, style: 'cursor:pointer;text-align:left;font:inherit;color:inherit', onclick: () => (location.hash = go) },
-    h('span', { class: 'ib ' + cls }, ico(icon)), h('span', { class: 'n' }, n));
+    h('span', { class: 'ib ' + cls }, ico(icon)), h('span', { class: 'stat-t' }, h('span', { class: 'n' }, n), h('span', { class: 'stat-l' }, label)));
   return h('div', {},
-    h('div', { class: 'grid stats' }, stat('users', '', S.db.clients.length, 'Clients', '#/clients'), stat('file', 'gold', devisAttente, 'Devis en attente de réponse', '#/devis'),
-      stat('package', 'pri', enCours.length, 'Commandes en cours', '#/commandes'), stat('alert', 'dng', orders.filter((o) => o.statut === 'pb').length, 'À surveiller', '#/commandes'), stat('chat', 'ok', msgMois, 'Messages ce mois-ci', '#/clients')),
+    h('div', { class: 'grid stats' }, stat('users', '', S.db.clients.length, 'Clients', '#/clients'), stat('file', 'gold', devisAttente, 'Devis en attente', '#/devis'),
+      stat('package', 'pri', enCours.length, 'Commandes en cours', '#/commandes'), stat('alert', 'dng', orders.filter((o) => o.statut === 'pb').length, 'À surveiller', '#/commandes'), stat('chat', 'ok', msgMois, 'Messages ce mois', '#/clients')),
     h('div', { class: 'grid two' },
       h('section', { class: 'card glass' }, h('h2', {}, h('span', {}, 'Projets à traiter'), ib('plus', 'Nouveau client', newClient, 'pri sm')),
         aChiffrer.length ? h('div', { class: 'list' }, aChiffrer.map((p) => projetRow(p, getClient(p.clientId) || {}))) : h('div', { class: 'empty' }, ico('globe', 28), ib('plus', 'Ajouter un premier client', newClient, 'pri'))),
@@ -370,7 +393,8 @@ function vAccueil() {
     h('section', { class: 'card glass' }, h('h2', {}, 'Derniers messages'),
       recents.length ? h('div', { class: 'list' }, recents.map((m) => h('button', { class: 'row', onclick: () => (location.hash = '#/client/' + m.client.id) },
         h('div', { class: 'avatar' }, initials(m.client)),
-        h('div', { class: 'grow' }, h('div', { class: 't' }, fullName(m.client)), h('div', { class: 's' }, `${m.titre} · ${m.canal} · ${fmtDate(m.date)}`))))) : h('div', { class: 'empty' }, ico('chat', 28))));
+        h('div', { class: 'grow' }, h('div', { class: 't' }, fullName(m.client)), h('div', { class: 's' }, `${m.titre} · ${m.canal} · ${fmtDate(m.date)}`))))) : h('div', { class: 'empty' }, ico('chat', 28))),
+    h('div', { style: 'height:14px' }), sectionNotes());
 }
 function orderRow(o) {
   return h('button', { class: 'row', onclick: () => (location.hash = '#/client/' + o.client.id) }, h('div', { class: 'avatar' }, initials(o.client)),
@@ -386,9 +410,16 @@ function projetRow(p, c) {
     h('div', { class: 'grow' },
       h('div', { class: 't' }, p.nom, p.exemple && h('span', { class: 'tag-ex' }, 'exemple')),
       h('div', { class: 's' }, url ? h('a', { class: 'lnk', href: url, target: '_blank', rel: 'noopener noreferrer', title: 'Ouvrir le site en ligne' }, hostOf(url)) : 'Pas encore en ligne', ' · ', p.prix > 0 ? fmtMoney(p.prix) : 'prix à fixer'),
-      avancement(p)),
+      avancement(p), p.notes && h('div', { class: 's', style: 'white-space:pre-wrap;margin-top:6px;color:var(--ink-2,inherit)' }, '📝 ' + p.notes)),
     h('span', { class: 'pill ' + p.statut, title: p.statut === 'conclu' ? 'Marché conclu : destiné à toute l\'équipe (espace commun)' : 'Reste privé tant que le client n\'a pas confirmé' }, PROJET_STATUTS[p.statut] || PROJET_STATUTS.a_chiffrer),
-    h('div', { class: 'actions' }, ib('edit', 'Modifier le projet', () => editProjet(c, p), 'sm'), p.statut !== 'conclu' && ib('check', 'Marquer comme conclu (vendu)', () => conclure(c, p), 'ok sm')));
+    h('div', { class: 'actions' }, ib('pen', p.notes ? 'Modifier ou supprimer la note du projet' : 'Ajouter une note au projet', () => noteProjet(p), 'sm'), ib('edit', 'Modifier le projet', () => editProjet(c, p), 'sm'), p.statut !== 'conclu' && ib('check', 'Marquer comme conclu (vendu)', () => conclure(c, p), 'ok sm')));
+}
+
+// Note d'un projet : visible sur la ligne du projet, modifiable ou supprimable.
+function noteProjet(p) {
+  openForm({ title: p.notes ? 'Note du projet' : 'Ajouter une note', fields: [{ k: 'notes', label: p.nom, type: 'textarea', full: true }], values: { notes: p.notes || '' },
+    onSave: async (v) => { p.notes = (v.notes || '').trim(); await refresh(); toast(p.notes ? 'Note enregistrée ✔' : 'Note supprimée'); },
+    danger: p.notes ? { msg: 'Supprimer la note de ce projet ?', fn: async () => { p.notes = ''; await refresh(); toast('Note supprimée'); } } : null });
 }
 // Avancement : 5 points (survol = étape). Cliquer sur un point fixe l'étape ; livraison et commande en infobulle.
 function avancement(p) {
@@ -895,7 +926,7 @@ function vProspection() {
     h('div', { class: 'grow' }, h('div', { class: 't' }, p.nom), h('div', { class: 's' }, [p.categorie, p.ville, p.pays, p.telephone].filter(Boolean).join(' · ') || 'Pas de détails'), h('div', { class: 's' }, `Source : ${p.source} · aucun site web`)),
     h('div', { class: 'actions' }, p.maps && ia('pin', 'Voir sur Google Maps', p.maps, 'sm', true), actions));
   const file = h('input', { type: 'file', accept: '.csv,.json,text/csv,application/json', hidden: true });
-  const sourceName = h('input', { value: 'GitalServe', 'aria-label': 'Nom de la source' });
+  const sourceName = h('input', { value: 'JitalServe', 'aria-label': 'Nom de la source' });
   file.addEventListener('change', async () => {
     const f = file.files[0]; if (!f) return;
     try { const t = await f.text(); const items = f.name.toLowerCase().endsWith('.json') ? [].concat((() => { const j = JSON.parse(t); return j.results || j.items || j; })()) : parseCsv(t); await importProspects(items, sourceName.value.trim() || 'Import'); }
@@ -911,7 +942,7 @@ function vProspection() {
       h('section', { class: 'card glass' }, h('h2', {}, 'Suggestions', h('span', { class: 'pill exp' }, nouveaux.length)),
         nouveaux.length ? h('div', { class: 'list' }, nouveaux.map((p) => pRow(p, [ib('check', 'Je vais le contacter', () => setStatut(p, 'a_contacter'), 'ok sm'), ib('x', 'Écarter', () => setStatut(p, 'ecarte'), 'dng sm')]))) : h('div', { class: 'empty' }, ico('target', 28), 'Importez une recherche ou cherchez sur Google Maps')),
       h('div', { class: 'grid' },
-        h('section', { class: 'card glass' }, h('h2', {}, 'Importer (GitalServe, Maps…)'),
+        h('section', { class: 'card glass' }, h('h2', {}, 'Importer (JitalServe, Maps…)'),
           h('p', { class: 'hint' }, 'Fichier CSV ou JSON. Seuls les commerces SANS site web sont gardés ; doublons ignorés.'), h('label', {}, 'Source', sourceName),
           h('div', { class: 'actions' }, ib('upload', 'Importer un fichier', () => file.click(), 'pri lg'), file),
           h('p', { class: 'hint' }, 'Colonnes reconnues : nom/name, categorie/category, ville/city, pays/country, telephone/phone, adresse/address, site/website, maps/google_maps_url.')),

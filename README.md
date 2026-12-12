@@ -20,7 +20,7 @@ L'application doit être servie en HTTPS (ou `localhost`) : le chiffrement, l'in
 
 - **Clients** et **projets** (lien en ligne cliquable, par ex. `gabon-conect.vercel.app`), commandes, livraisons, messages (WhatsApp / SMS / e-mail).
 - **Devis** : formule (vitrine, option 2, boutique…), nombre de pages, options, remise, prix imposé, acompte ; texte prérempli modifiable (les `{mots}` se remplissent tout seuls) ou page blanche ; aperçu / PDF ; envoi ; accepté → commande.
-- **Prospection** : import CSV/JSON (GitalServe, Maps…), uniquement les commerces sans site web.
+- **Prospection** : import CSV/JSON (JitalServe, Maps…), uniquement les commerces sans site web.
 - **Drive** : deux boutons discrets en haut — enregistrer sur son propre Drive (dossier caché de l'application, coffre déjà chiffré) et réinitialiser (envoi vérifié sur Drive, puis effacement de l'appareil). « Restaurer depuis mon Drive » sur l'écran de connexion.
 - Exemple traitable fourni à chaque nouveau compte : *Gabon Connect Service*, sans prix.
 - Application installable (PWA), mode hors ligne, verrouillage automatique.
@@ -37,4 +37,4 @@ Ne jamais déposer de données clients dans le dépôt : il ne contient que le c
 
 1. **Espace commun en temps réel** (les trois voient et modifient les mêmes projets : nom, commande, avancement, livraison — sans données personnelles des clients).
 2. Confirmation par e-mail et synchronisation chiffrée PC ↔ mobile.
-3. Connexion directe à GitalServe, assistant IA, recherche Google Maps automatisée.
+3. Connexion directe à JitalServe, assistant IA, recherche Google Maps automatisée.

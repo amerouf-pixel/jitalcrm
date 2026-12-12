@@ -197,3 +197,67 @@ textarea { min-height: 120px; resize: vertical; }
 .steps .dot { width: 12px; height: 12px; padding: 0; border-radius: 50%; border: 1px solid #8f9cb3; cursor: pointer; background: linear-gradient(160deg, #fff, #cfd8e6); box-shadow: 0 1px 2px rgba(40,62,112,.25); }
 .steps .dot.on { border-color: #1b3fa8; background: linear-gradient(160deg, #b4dbff, #2f6bff); }
 .steps-l { margin-left: 6px; font-size: .72rem; color: var(--muted); font-weight: 650; }
+
+/* ====== Version sobre et professionnelle (remplace l'effet « blocs brillants ») ====== */
+.ib {
+  border: 1px solid #d5dcea; border-radius: 12px; width: 44px; height: 44px; color: #33466b;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f4fa 100%);
+  box-shadow: 0 1px 2px rgba(30, 50, 100, .08), 0 0 0 1px rgba(255, 255, 255, .8) inset;
+}
+.ib::after { display: none; }
+.ib svg { stroke: #3a4f7a; stroke-width: 1.7; filter: none; }
+.ib:hover { filter: none; transform: none; border-color: #aebbd6; background: #fff; box-shadow: 0 3px 10px rgba(40, 62, 112, .14); }
+.ib:active { transform: scale(.96); }
+.ib.sm { width: 34px; height: 34px; border-radius: 10px; } .ib.sm svg { width: 17px; height: 17px; }
+.ib.pri, .ib.on { background: linear-gradient(180deg, #4a82ff 0%, #2f6bff 100%); border-color: #2559d9; box-shadow: 0 2px 6px rgba(47, 107, 255, .35); }
+.ib.ok { background: linear-gradient(180deg, #2fbf86 0%, #12a56a 100%); border-color: #0d8a57; box-shadow: 0 2px 6px rgba(18, 166, 106, .3); }
+.ib.dng { background: linear-gradient(180deg, #ef5b72 0%, #e0344f 100%); border-color: #c32641; box-shadow: 0 2px 6px rgba(224, 52, 79, .3); }
+.ib.gold { background: linear-gradient(180deg, #f6c445 0%, #e0a312 100%); border-color: #c48a06; box-shadow: 0 2px 6px rgba(201, 138, 0, .3); }
+.ib.pri svg, .ib.on svg, .ib.ok svg, .ib.dng svg { stroke: #fff; filter: none; }
+.ib.gold svg { stroke: #4a3200; filter: none; }
+.ib.pri:hover, .ib.on:hover, .ib.ok:hover, .ib.dng:hover, .ib.gold:hover { filter: brightness(1.06); box-shadow: 0 4px 12px rgba(30, 50, 100, .25); }
+
+/* Barre d'outils discrète en haut à droite */
+.top-actions { gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, .75); }
+.top-actions .ib { border-color: transparent; background: transparent; box-shadow: none; }
+.top-actions .ib:hover { background: #eef2fa; border-color: transparent; box-shadow: none; }
+
+/* Menu : une légende sous chaque icône, toujours visible */
+@media (min-width: 821px) { .app { grid-template-columns: 92px 1fr; } }
+.nav { gap: 10px; }
+.nav-item { gap: 4px; width: 80px; }
+.nav-item .cap { height: auto; line-height: 1.1; font-size: .68rem; font-weight: 600; color: var(--muted); text-align: center; }
+.nav-item .cap.on { color: var(--blue); font-weight: 750; }
+.nav-item .ib { width: 42px; height: 42px; }
+
+/* Cartes de chiffres : icône sobre + intitulé */
+.stat { gap: 12px; }
+.stat .ib { width: 42px; height: 42px; border-radius: 12px; }
+.stat-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.stat-l { font-size: .72rem; font-weight: 600; color: var(--muted); line-height: 1.15; }
+
+@media (max-width: 820px) {
+  .nav-bottom { padding: 6px 2px calc(5px + env(safe-area-inset-bottom) * 0); border-radius: 20px; }
+  .nav-bottom .nav-item { width: auto; flex: 1; min-width: 0; gap: 2px; }
+  .nav-bottom .ib { width: 36px; height: 36px; border-radius: 11px; } .nav-bottom .ib svg { width: 18px; height: 18px; }
+  .nav-bottom .cap { font-size: .54rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .top-actions { gap: 0; padding: 3px; } .top-actions .ib.sm { width: 32px; height: 32px; }
+}
+
+@media (max-width: 820px) {
+  .grid.stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid.stats .stat { min-width: 0; padding: 12px; gap: 10px; }
+  .stat .n { font-size: 1.5rem; } .stat .ib { width: 36px; height: 36px; flex: none; }
+  .stat-l { font-size: .68rem; }
+  .top { flex-wrap: wrap; padding: 14px 0 10px; }
+  .top-title { font-size: 1.1rem; flex: 1 1 auto; min-width: 0; }
+}
+.img.logo-dot, img.logo-dot { object-fit: cover; background: none; padding: 0; }
+
+@media (max-width: 820px) {
+  .grid.stats .stat { width: 100%; justify-self: stretch; }
+  .row { flex-wrap: wrap; }
+  .row .grow { flex: 1 1 150px; min-width: 0; }
+  .row .t { white-space: normal; }
+}
+.content, .view { min-width: 0; }
