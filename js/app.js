@@ -702,7 +702,9 @@ function vInvitation(token) {
           try { await commun.accepterInvitation(token, pw.value); await retenirAcces(prenom, pw.value); demarrerPresence(); sessionStorage.removeItem('jital.invit'); toast('Accès créé ✔'); location.hash = '#/commun'; }
           catch (ex) { err.textContent = ex.message; }
         }, 'ok'))));
-  }).catch((ex) => box.replaceChildren(h('h2', {}, 'Invitation'), h('p', { class: 's' }, ex.message)));
+  }).catch(() => box.replaceChildren(h('h2', {}, 'Ce lien a déjà servi'),
+    h('p', { class: 's' }, 'Un lien d\'invitation ne fonctionne qu\'une seule fois. Si votre accès est déjà créé, il n\'y a rien d\'autre à faire : connectez-vous à l\'espace Équipe avec votre prénom comme identifiant et le mot de passe choisi. Sinon, demandez un nouveau lien à Younes.'),
+    h('div', { class: 'actions' }, ib('unlock', 'Aller à l\'espace Équipe', () => { sessionStorage.removeItem('jital.invit'); location.hash = '#/commun'; }, 'pri'))));
   return box;
 }
 function vCommun() {
