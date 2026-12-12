@@ -556,11 +556,17 @@ async function publierCommun(projets) {
 function inviter() {
   if (!commun.connected()) return toast('Connectez-vous d\'abord à l\'espace commun pour inviter.');
   const base = location.origin + location.pathname.replace(/index\.html$/, '');
-  openForm({ title: 'Inviter un membre', values: { tel: '+212' },
-    fields: [{ k: 'prenom', label: 'Prénom (Andy, Francesca…)', req: true }, { k: 'tel', label: 'Téléphone WhatsApp avec indicatif (ex. +212…)', type: 'tel', mode: 'tel', req: true }],
+  openForm({ title: 'Inviter un membre', values: {},
+    fields: [{ k: 'prenom', label: 'Prénom (Andy, Francesca…)', req: true },
+      { k: 'pays', label: 'Pays du numéro WhatsApp', type: 'select', def: '212', options: [{ v: '212', l: 'Maroc (+212)' }, { v: '241', l: 'Gabon (+241)' }, { v: '', l: 'Autre pays (saisir avec +indicatif)' }] },
+      { k: 'tel', label: 'Numéro WhatsApp', type: 'tel', mode: 'tel', req: true, full: true }],
     onSave: async (v) => {
-      const num = digits(v.tel).replace(/^\+/, '').replace(/^00/, '');
-      if (num.length < 8 || /^0/.test(num)) return toast('Numéro avec indicatif pays, sans 0 au début (ex. +212…).');
+      // Maroc : le 0 initial se retire (06… -> +212 6…). Gabon : le numéro se garde tel qu'affiché par WhatsApp (05 51… -> +241 05 51…).
+      const brut = digits(v.tel); let num;
+      if (brut.startsWith('+') || brut.startsWith('00')) num = brut.replace(/^\+/, '').replace(/^00/, '');
+      else if (!v.pays) return toast('Autre pays : saisissez le numéro avec +indicatif.');
+      else num = v.pays + (v.pays === '212' ? brut.replace(/^0/, '') : brut);
+      if (num.length < 10 || num.length > 15) return toast('Numéro invalide : vérifiez le pays et le numéro.');
       let token; try { token = await commun.creerInvitation(v.prenom.trim(), S.db.compte.prenom); } catch (ex) { return toast(ex.message); }
       const lien = `${base}#/invitation/${token}`;
       const txt = `Salut ${v.prenom} ! Voici JITAL, notre outil : ${lien}\n\nLe lien est personnel et ne marche qu'une fois (7 jours).\n1) Ouvre-le et crée ton espace (ton identifiant + ton mot de passe à toi) : il reste privé, personne d'autre n'y a accès.\n2) Choisis ensuite ton mot de passe pour l'espace commun (projets conclus de l'équipe).\n\nSur téléphone, tu peux l'installer comme une application (bouton Installer).\n— ${S.db.compte.prenom || ''}`;
