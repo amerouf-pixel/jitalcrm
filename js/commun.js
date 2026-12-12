@@ -77,6 +77,7 @@ async function fn(body) {
   return j;
 }
 export const verifierInvitation = (token) => fn({ action: 'verifier', token });
+export const rejoindre = (prenom, motDePasse) => fn({ action: 'rejoindre', prenom, motDePasse });
 export async function accepterInvitation(token, motDePasse) { const { email: mail } = await fn({ action: 'creer', token, motDePasse }); await login(mail, motDePasse); return mail; }
 
 // ---- Présence (qui est en ligne) : un battement toutes les 20 s ; « en ligne » = vu il y a moins de 60 s ----

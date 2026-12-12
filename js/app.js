@@ -182,7 +182,7 @@ async function createVault(id, pw, prenom, email) {
   await persist();
 }
 function lockNow() {
-  arreterPresence(); S.key = null; S.db = null; S.vid = null; clearTimeout(S.idleTimer);
+  arreterPresence(); S.pw = null; S.key = null; S.db = null; S.vid = null; clearTimeout(S.idleTimer);
   $('#app').hidden = true; if ($('#dlg').open) $('#dlg').close();
   showLock();
 }
@@ -231,7 +231,7 @@ $('#lock-form').addEventListener('submit', async (e) => {
     }
     $('#lock').hidden = true; $('#app').hidden = false; armIdle();
     { const inv = sessionStorage.getItem('jital.invit'); if (inv && !/^#\/invitation\//.test(location.hash)) location.hash = inv; }
-    route(); autoCommun();
+    S.pw = pw; S.ident = id; route(); autoCommun();
   } catch (ex) { err.textContent = ex.message; }
   finally { btn.disabled = false; }
 });
@@ -283,8 +283,20 @@ function demarrerPresence() {
 }
 // Connexion automatique à l'espace commun (identifiants gardés dans le coffre chiffré, jamais en clair ailleurs).
 async function autoCommun() {
+  if (!commun.configured() || commun.connected()) { demarrerPresence(); return; }
   const acc = S.db?.reglages?.communAcces;
-  if (acc && commun.configured() && !commun.connected()) { try { await commun.login(acc.ident, acc.pw); } catch { /* mot de passe changé ou hors ligne */ } }
+  const essais = [];
+  if (acc) essais.push([acc.ident, acc.pw]);
+  // Sinon : même identifiant et même mot de passe que pour déverrouiller (une seule connexion pour tout).
+  if (S.pw) { for (const i of [S.db?.compte?.prenom, S.ident]) if (i && !essais.some((e) => e[0] === i && e[1] === S.pw)) essais.push([i, S.pw]); }
+  for (const [i, p] of essais) {
+    try { await commun.login(i, p); if (!acc || acc.pw !== p || acc.ident !== i) await retenirAcces(i, p); break; } catch { /* essai suivant */ }
+  }
+  // Premier passage : Andy, Francesca et Younes créent eux-mêmes leur accès, avec le même mot de passe.
+  if (!commun.connected() && S.pw) {
+    const pre = ['andy', 'francesca', 'younes'].find((n) => [S.db?.compte?.prenom, S.ident].some((x) => x && x.trim().toLowerCase() === n));
+    if (pre) { try { await commun.rejoindre(pre, S.pw); await commun.login(pre, S.pw); await retenirAcces(pre, S.pw); } catch { /* compte déjà existant avec un autre mot de passe */ } }
+  }
   demarrerPresence();
 }
 async function retenirAcces(ident, pw) { S.db.reglages ||= {}; S.db.reglages.communAcces = { ident, pw }; await persist(); }
@@ -338,7 +350,7 @@ async function installerApp() {
 // Boutons discrets en haut : enregistrer sur Drive / réinitialiser / verrouiller
 function renderTop() {
   $('#top-actions').replaceChildren(
-    !estInstallee() && ib('download', 'Installer l\'application sur mobile', installerApp, 'sm quiet'),
+    ...(estInstallee() ? [] : [ib('download', 'Installer l\'application sur mobile', installerApp, 'sm quiet')]),
     ib('cloudUp', 'Enregistrer sur mon Drive', driveSave, 'sm quiet'),
     ib('lock', 'Verrouiller', lockNow, 'sm quiet'));
 }
@@ -689,23 +701,10 @@ function inviter() {
     } });
 }
 // Page ouverte depuis le lien d'invitation : choix du mot de passe de l'espace commun.
-function vInvitation(token) {
-  $('#top-title').textContent = 'Invitation';
-  const box = h('section', { class: 'card glass' }, h('h2', {}, 'Bienvenue sur JITAL'), h('p', { class: 's' }, 'Vérification du lien…'));
-  commun.verifierInvitation(token).then(({ prenom }) => {
-    const pw = h('input', { type: 'password', placeholder: '8 caractères minimum', autocomplete: 'new-password', 'aria-label': 'Mot de passe de l\'espace commun' }), err = h('div', { class: 'err' });
-    box.replaceChildren(h('h2', {}, `Bienvenue ${prenom}`),
-      h('p', { class: 's' }, `Choisissez le mot de passe de l'espace commun. Votre identifiant sera : ${prenom}.`),
-      h('div', { class: 'form' }, h('label', {}, 'Mot de passe', pw), err,
-        h('div', { class: 'actions' }, ib('check', 'Créer mon accès', async () => {
-          err.textContent = '';
-          try { await commun.accepterInvitation(token, pw.value); await retenirAcces(prenom, pw.value); demarrerPresence(); sessionStorage.removeItem('jital.invit'); toast('Accès créé ✔'); location.hash = '#/commun'; }
-          catch (ex) { err.textContent = ex.message; }
-        }, 'ok'))));
-  }).catch(() => box.replaceChildren(h('h2', {}, 'Ce lien a déjà servi'),
-    h('p', { class: 's' }, 'Un lien d\'invitation ne fonctionne qu\'une seule fois. Si votre accès est déjà créé, il n\'y a rien d\'autre à faire : connectez-vous à l\'espace Équipe avec votre prénom comme identifiant et le mot de passe choisi. Sinon, demandez un nouveau lien à Younes.'),
-    h('div', { class: 'actions' }, ib('unlock', 'Aller à l\'espace Équipe', () => { sessionStorage.removeItem('jital.invit'); location.hash = '#/commun'; }, 'pri'))));
-  return box;
+function vInvitation() {
+  // Plus de lien à usage unique : l'accès à l'équipe se crée tout seul au déverrouillage.
+  sessionStorage.removeItem('jital.invit'); setTimeout(() => { location.hash = '#/accueil'; }, 0);
+  return h('section', { class: 'card glass' }, h('h2', {}, 'Bienvenue sur JITAL'), h('p', { class: 's' }, 'Ouverture…'));
 }
 function vCommun() {
   $('#top-title').textContent = 'Espace commun';
