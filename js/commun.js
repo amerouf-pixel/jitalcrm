@@ -78,3 +78,8 @@ async function fn(body) {
 }
 export const verifierInvitation = (token) => fn({ action: 'verifier', token });
 export async function accepterInvitation(token, motDePasse) { const { email: mail } = await fn({ action: 'creer', token, motDePasse }); await login(mail, motDePasse); return mail; }
+
+// ---- Présence (qui est en ligne) : un battement toutes les 20 s ; « en ligne » = vu il y a moins de 60 s ----
+export async function monPrenom() { const r = await rest('jitalcrm_membres?select=prenom&email=eq.' + encodeURIComponent(sess.email)); return r?.[0]?.prenom || null; }
+export const battement = (prenom) => rest('jitalcrm_presence', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ email: String(sess.email).toLowerCase(), prenom, vu_le: new Date().toISOString() }) });
+export const presences = () => rest('jitalcrm_presence?select=prenom,vu_le');

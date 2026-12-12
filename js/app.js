@@ -182,7 +182,7 @@ async function createVault(id, pw, prenom, email) {
   await persist();
 }
 function lockNow() {
-  S.key = null; S.db = null; S.vid = null; clearTimeout(S.idleTimer);
+  arreterPresence(); S.key = null; S.db = null; S.vid = null; clearTimeout(S.idleTimer);
   $('#app').hidden = true; if ($('#dlg').open) $('#dlg').close();
   showLock();
 }
@@ -231,7 +231,7 @@ $('#lock-form').addEventListener('submit', async (e) => {
     }
     $('#lock').hidden = true; $('#app').hidden = false; armIdle();
     { const inv = sessionStorage.getItem('jital.invit'); if (inv && !/^#\/invitation\//.test(location.hash)) location.hash = inv; }
-    route();
+    route(); autoCommun();
   } catch (ex) { err.textContent = ex.message; }
   finally { btn.disabled = false; }
 });
@@ -255,6 +255,40 @@ $('#lock-restore').addEventListener('click', async () => {
     setMode('login'); toast('Sauvegarde restaurée : entrez votre mot de passe.');
   } catch (ex) { if (ex.message === 'NO_CLIENT_ID') driveSetup(); else err.textContent = ex.message; }
 });
+
+// ---------- présence de l'équipe : trois petits voyants discrets (Andy, Francesca, Younes) ----------
+const EQUIPE = ['Andy', 'Francesca', 'Younes'];
+let presTimer = null, presPoll = null, monNom = null, etatPres = {};
+function dessinerPresence() {
+  for (const id of ['presence-side', 'presence-top']) {
+    const el = $('#' + id); if (!el) continue;
+    el.replaceChildren(...EQUIPE.map((n) => {
+      const vu = etatPres[n.toLowerCase()], on = vu && Date.now() - new Date(vu).getTime() < 60000;
+      const quand = vu ? ' · vu ' + new Date(vu).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+      return h('span', { class: 'pres' + (on ? ' on' : ''), title: `${n} : ${on ? 'en ligne' : 'hors ligne' + quand}` }, h('i', { class: 'voyant' }), h('span', { class: 'pn' }, n));
+    }));
+    if (!commun.connected()) el.title = 'Connectez-vous à l\'espace commun (onglet Équipe) pour voir qui est en ligne';
+  }
+}
+async function majPresence() {
+  try { if (!monNom) monNom = await commun.monPrenom(); if (monNom) await commun.battement(monNom);
+    etatPres = Object.fromEntries((await commun.presences()).map((r) => [String(r.prenom).toLowerCase(), r.vu_le])); } catch { /* hors ligne ou pas encore membre */ }
+  dessinerPresence();
+}
+function arreterPresence() { clearInterval(presTimer); presTimer = null; etatPres = {}; monNom = null; }
+function demarrerPresence() {
+  arreterPresence(); dessinerPresence();
+  if (!commun.connected()) return;
+  majPresence(); presTimer = setInterval(() => { if (document.visibilityState === 'visible' && commun.connected()) majPresence(); }, 20000);
+}
+// Connexion automatique à l'espace commun (identifiants gardés dans le coffre chiffré, jamais en clair ailleurs).
+async function autoCommun() {
+  const acc = S.db?.reglages?.communAcces;
+  if (acc && commun.configured() && !commun.connected()) { try { await commun.login(acc.ident, acc.pw); } catch { /* mot de passe changé ou hors ligne */ } }
+  demarrerPresence();
+}
+async function retenirAcces(ident, pw) { S.db.reglages ||= {}; S.db.reglages.communAcces = { ident, pw }; await persist(); }
+async function oublierAcces() { if (S.db?.reglages) delete S.db.reglages.communAcces; await persist(); }
 
 // ---------- navigation ----------
 const NAV = [
@@ -665,7 +699,7 @@ function vInvitation(token) {
       h('div', { class: 'form' }, h('label', {}, 'Mot de passe', pw), err,
         h('div', { class: 'actions' }, ib('check', 'Créer mon accès', async () => {
           err.textContent = '';
-          try { await commun.accepterInvitation(token, pw.value); sessionStorage.removeItem('jital.invit'); toast('Accès créé ✔'); location.hash = '#/commun'; }
+          try { await commun.accepterInvitation(token, pw.value); await retenirAcces(prenom, pw.value); demarrerPresence(); sessionStorage.removeItem('jital.invit'); toast('Accès créé ✔'); location.hash = '#/commun'; }
           catch (ex) { err.textContent = ex.message; }
         }, 'ok'))));
   }).catch((ex) => box.replaceChildren(h('h2', {}, 'Invitation'), h('p', { class: 's' }, ex.message)));
@@ -680,7 +714,7 @@ function vCommun() {
     const mail = h('input', { type: 'email', placeholder: 'identifiant (prénom) ou e-mail', value: S.db.compte.prenom || '', autocomplete: 'username', 'aria-label': 'Identifiant ou e-mail' });
     const pw = h('input', { type: 'password', placeholder: 'mot de passe de l\'espace commun', autocomplete: 'current-password', 'aria-label': 'Mot de passe' });
     const err = h('div', { class: 'err' });
-    const go = (fn) => async () => { err.textContent = ''; try { const r = await fn(mail.value.trim(), pw.value); if (r === 'confirm') { err.textContent = 'Compte créé : confirmez l\'e-mail reçu, puis connectez-vous.'; return; } route(); } catch (ex) { err.textContent = ex.message; } };
+    const go = (fn) => async () => { err.textContent = ''; try { const r = await fn(mail.value.trim(), pw.value); if (r === 'confirm') { err.textContent = 'Compte créé : confirmez l\'e-mail reçu, puis connectez-vous.'; return; } await retenirAcces(mail.value.trim(), pw.value); demarrerPresence(); route(); } catch (ex) { err.textContent = ex.message; } };
     box.append(h('section', { class: 'card glass' }, h('h2', {}, 'Équipe'),
       h('p', { class: 's' }, 'Réservé à Andy, Francesca et Younes. Seuls le nom du projet, le lien, la commande, l\'avancement et la livraison sont partagés — jamais les clients.'),
       h('div', { class: 'form' }, h('label', {}, 'Identifiant', mail), h('label', {}, 'Mot de passe', pw), err,
@@ -714,7 +748,7 @@ function vCommun() {
     h('div', { class: 'actions' },
       conclus.length && ib('upload', 'Partager mes projets conclus avec l\'équipe', async () => { await publierCommun(conclus); charge(); }),
       ib('send', 'Inviter un membre sur WhatsApp', inviter),
-      ib('back', 'Se déconnecter de l\'espace commun', () => { commun.logout(); route(); }, 'quiet'))));
+      ib('back', 'Se déconnecter de l\'espace commun', async () => { commun.logout(); await oublierAcces(); arreterPresence(); dessinerPresence(); route(); }, 'quiet'))));
   charge(); communTimer = setInterval(() => { if (location.hash.startsWith('#/commun')) charge(); else clearInterval(communTimer); }, 8000);
   return box;
 }

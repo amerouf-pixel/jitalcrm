@@ -286,3 +286,15 @@ table.tarifs tbody tr:last-child td { border-bottom: 0; }
 .tarif-pied { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: .78rem; color: var(--muted); }
 .grid.two.compact .empty { padding: 14px; } .grid.two.compact .list { max-height: 220px; overflow: auto; }
 .note-proj { white-space: pre-wrap; margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Voyants de présence : discrets, sous « Réglages » */
+.presence { display: flex; flex-direction: column; gap: 5px; align-items: flex-start; margin-top: 8px; padding: 8px 10px; width: 74px; border-top: 1px solid var(--line); }
+.pres { display: flex; align-items: center; gap: 6px; font-size: .62rem; font-weight: 600; color: #8591a8; line-height: 1; cursor: default; }
+.pres.on { color: #33466b; }
+.voyant { width: 7px; height: 7px; border-radius: 50%; background: #b3bccd; flex: none; }
+.pres.on .voyant { background: #1fbf7a; box-shadow: 0 0 0 2px rgba(31, 191, 122, .22); }
+.presence-top { display: none; }
+@media (max-width: 820px) {
+  .presence-top { display: flex; flex-direction: row; width: auto; margin: 0; padding: 0; border: 0; gap: 10px; order: 3; flex-basis: 100%; }
+  .presence-top .pres { font-size: .66rem; }
+}
