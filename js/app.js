@@ -70,15 +70,15 @@ const DEFAULT_TEMPLATES = [
 ];
 // Grille « 10JITAL — Packs Gabon, prix clients » (v2). Prix en FCFA, modifiables dans « Mes tarifs ».
 const DEFAULT_CATALOGUE = () => ({
-  v: 2, valide: true, appsAjoutees: true,
+  v: 2, valide: true, appsAjoutees: true, tarifsV: 3, majLe: '2026-12-12', modifGratuites: 1, prixModif: 2000,
   entreprise: { nom: '10JITAL', contact: 'Casablanca • Libreville' },
   acomptePct: 0, validiteJours: 30,
   conditionPaiement: 'Vous ne payez que si vous êtes satisfait.',
   formules: [
-    { id: 'p1', ic: 'globe', nom: 'Pack 1 – Landing Page', contenu: 'photos + prix, bouton WhatsApp', prix: 75000, pagesMin: 1, pagesMax: 1, hebAn1: 13500, hebMois: 1500, hebAn2: 15000, delai: 0 },
-    { id: 'p2', ic: 'layers', nom: 'Pack 2 – Site Vitrine', contenu: 'Accueil, Produits, À propos, Contact', prix: 120000, pagesMin: 3, pagesMax: 5, hebAn1: 22500, hebMois: 2500, hebAn2: 25000, delai: 0 },
-    { id: 'p3', ic: 'cart', nom: 'Pack 3 – Boutique en ligne', contenu: 'Catalogue + panier, commande via WhatsApp', prix: 200000, pagesMin: 0, pagesMax: 0, hebAn1: 31500, hebMois: 3500, hebAn2: 35000, delai: 0 },
-    { id: 'p4', ic: 'star', nom: 'Pack 4 – Site Premium', contenu: 'Pack 3 + blog + galerie + référencement Google inclus', prix: 300000, pagesMin: 0, pagesMax: 0, hebAn1: 40500, hebMois: 4500, hebAn2: 45000, delai: 0, seoInclus: true },
+    { id: 'p1', ic: 'globe', nom: 'Pack 1 – Landing Page', contenu: 'photos + prix, bouton WhatsApp', prix: 75000, pagesMin: 1, pagesMax: 1, hebAn1: 15000, hebMois: 1250, hebAn2: 15000, delai: 0 },
+    { id: 'p2', ic: 'layers', nom: 'Pack 2 – Site Vitrine', contenu: 'Accueil, Produits, À propos, Contact', prix: 120000, pagesMin: 3, pagesMax: 5, hebAn1: 24000, hebMois: 2500, hebAn2: 25000, delai: 0 },
+    { id: 'p3', ic: 'cart', nom: 'Pack 3 – Boutique en ligne', contenu: 'Catalogue + panier, commande via WhatsApp', prix: 200000, pagesMin: 0, pagesMax: 0, hebAn1: 33000, hebMois: 3500, hebAn2: 35000, delai: 0 },
+    { id: 'p4', ic: 'star', nom: 'Pack 4 – Site Premium', contenu: 'Pack 3 + blog + galerie + référencement Google inclus', prix: 300000, pagesMin: 0, pagesMax: 0, hebAn1: 42000, hebMois: 4500, hebAn2: 45000, delai: 0, seoInclus: true },
   { id: 'a1', ic: 'globe', appli: true, nom: 'Appli 1 – Web seule / Vitrine', contenu: 'le client regarde le catalogue, clique sur le bouton WhatsApp et commande en parlant à quelqu\'un sur WhatsApp', prix: 300000, prixDh: 5000, pagesMin: 0, pagesMax: 0, hebAn1: 0, hebMois: 0, hebAn2: 0, delai: 0 },
   { id: 'a2', ic: 'cart', appli: true, nom: 'Appli 2 – Réservation / Commande', contenu: 'le client cherche, met dans le panier, met son nom et son adresse, choisit livraison ou retrait, clique sur Commander. Paiement à côté : espèces ou transfert', prix: 550000, prixDh: 9000, pagesMin: 0, pagesMax: 0, hebAn1: 0, hebMois: 0, hebAn2: 0, delai: 0 },
   { id: 'a3', ic: 'star', appli: true, nom: 'Appli 3 – Complète avec paiement', contenu: 'tout du Pack 2 + paiement en ligne dans l\'appli (Airtel Money / Moov Money / carte) + suivi : Reçue > Préparée > En livraison > Livrée', prix: 900000, prixDh: 15000, pagesMin: 0, pagesMax: 0, hebAn1: 0, hebMois: 0, hebAn2: 0, delai: 0 },
@@ -94,6 +94,7 @@ Ce qui est prévu :
 
 Couleurs et style : {couleurs}
 {hebergement}
+{modifications}
 
 Prix du site : {total}
 {paiement}
@@ -102,7 +103,7 @@ Cette offre est valable jusqu'au {validite}.
 Je reste à votre disposition pour toute question.
 
 {signature}`;
-const TOKENS = ['prenom', 'formule', 'options', 'couleurs', 'hebergement', 'total', 'paiement', 'validite', 'signature'];
+const TOKENS = ['prenom', 'formule', 'options', 'couleurs', 'hebergement', 'modifications', 'total', 'paiement', 'validite', 'signature'];
 
 // Exemple « traitable » fourni à chaque nouveau compte : informations remplies, SANS prix.
 // L'adresse a été vérifiée sur le compte Vercel (projet « gabon-conect-services »).
@@ -133,6 +134,11 @@ function normalizeDb() {
   d.clients ||= []; d.projets ||= []; d.devis ||= []; d.notes ||= []; d.prospects ||= [];
   d.templates ||= structuredClone(DEFAULT_TEMPLATES); d.catalogue ||= DEFAULT_CATALOGUE();
   if (d.catalogue.v !== 2 && !d.catalogue.valide) d.catalogue = DEFAULT_CATALOGUE();
+  if (d.catalogue.tarifsV !== 3) {
+    const nv = DEFAULT_CATALOGUE();
+    for (const f of nv.formules.filter((x) => !x.appli)) { const e = d.catalogue.formules.find((x) => x.id === f.id); if (e) Object.assign(e, { hebAn1: f.hebAn1, hebMois: f.hebMois, hebAn2: f.hebAn2 }); }
+    Object.assign(d.catalogue, { tarifsV: 3, majLe: nv.majLe, modifGratuites: 1, prixModif: 2000 });
+  }
   if (!d.catalogue.appsAjoutees) { for (const f of DEFAULT_CATALOGUE().formules.filter((x) => x.appli)) if (!d.catalogue.formules.some((x) => x.id === f.id)) d.catalogue.formules.push(f); d.catalogue.appsAjoutees = true; }
   d.reglages ||= { verrouMinutes: 5 }; d.compte ||= { prenom: '', email: '', emailVerifie: false };
 }
@@ -380,14 +386,14 @@ function sectionTarifs() {
   const cat = S.db.catalogue, sites = cat.formules.filter((f) => !f.appli), applis = cat.formules.filter((f) => f.appli);
   const nomCourt = (n) => n.replace(/^(Pack|Appli) \d+ – /, '');
   const table = (titre, liste, avecHeb) => h('div', { class: 'tarif-bloc' }, h('h3', {}, titre),
-    h('table', { class: 'tarifs' }, h('thead', {}, h('tr', {}, h('th', {}, 'Pack'), h('th', {}, 'Prix'), avecHeb && h('th', {}, 'Hébergement / an (dès la 2e année)'))),
+    h('table', { class: 'tarifs' }, h('thead', {}, h('tr', {}, h('th', {}, 'Pack'), h('th', {}, 'Prix'), avecHeb && h('th', {}, 'Hébergement (1re année offerte)'))),
       h('tbody', {}, liste.map((f) => h('tr', {}, h('td', {}, nomCourt(f.nom)), h('td', { class: 'pr' }, fmtMoney(f.prix)),
-        avecHeb && h('td', {}, f.hebAn2 ? fmtMoney(f.hebAn2) + (f.hebMois ? ' · ' + fmtMoney(f.hebMois) + ' / mois' : '') : '—'))))));
+        avecHeb && h('td', {}, f.hebAn2 ? 'puis ' + fmtMoney(f.hebAn2) + ' / an · ' + fmtMoney(f.hebMois) + ' / mois' : '—'))))));
   const seo = cat.options.find((o) => o.seo);
   return h('section', { class: 'card glass tarifs-card' },
     h('h2', {}, h('span', {}, 'Tarifs en vigueur', cat.majLe && h('span', { class: 'maj' }, ' · mis à jour le ' + fmtDate(cat.majLe))), ib('tag', 'Modifier mes tarifs', () => (location.hash = '#/tarifs'), 'sm')),
     h('div', { class: 'grid two' }, table('Sites web', sites, true), table('Applications', applis, false)),
-    h('div', { class: 'tarif-pied' }, seo && h('span', {}, `Option ${seo.nom.split(' (')[0]} : ${fmtMoney(seo.prix)}`), cat.conditionPaiement && h('span', {}, cat.conditionPaiement),
+    h('div', { class: 'tarif-pied' }, seo && h('span', {}, `Option ${seo.nom.split(' (')[0]} : ${fmtMoney(seo.prix)}`), cat.conditionPaiement && h('span', {}, cat.conditionPaiement), cat.prixModif ? h('span', {}, modifsTxt()) : null,
       applis.length ? h('span', {}, 'Applications : hébergement payant, frais Google Play et Apple à la charge du client.') : null));
 }
 
@@ -713,15 +719,16 @@ function calc(d) {
   // L'hébergement est présenté à part du prix du site (comme sur la grille).
   const heb = f?.appli ? { txt: 'Hébergement payant ; frais Google Play et Apple à la charge du client.', court: '—' }
     : !f || d.hebergement === 'aucun' ? { txt: 'Hébergement : non inclus.', court: '—' }
-    : d.hebergement === 'mensuel' ? { txt: `Hébergement : ${fmtMoney(f.hebMois)} par mois, 1er mois offert.`, court: fmtMoney(f.hebMois) + ' / mois' }
-    : { txt: `Hébergement 1re année : ${fmtMoney(f.hebAn1)} (1er mois offert), puis ${fmtMoney(f.hebAn2)} par an.`, court: fmtMoney(f.hebAn1) + ' / an' };
+    : d.hebergement === 'mensuel' ? { txt: `Hébergement : 1re année OFFERTE, puis ${fmtMoney(f.hebMois)} par mois.`, court: 'offert 1 an, puis ' + fmtMoney(f.hebMois) + ' / mois' }
+    : { txt: `Hébergement : 1re année OFFERTE (valeur ${fmtMoney(f.hebAn1)}), puis ${fmtMoney(f.hebAn2)} par an (soit ${fmtMoney(Math.round(f.hebAn2 / 12))} par mois).`, court: 'offert 1 an, puis ' + fmtMoney(f.hebAn2) + ' / an' };
   const paiement = d.acomptePct > 0 ? `Acompte de ${fmtMoney(acompte)} (${d.acomptePct} %) à la commande, le solde à la livraison.` : (cat.conditionPaiement || '');
   return { lignes, sous, remise: sous - total, total, acompte, heb, paiement, formuleNom: f?.nom || '',
     optionsTxt: lignes.map((l) => '• ' + l.lib + (l.qte > 1 ? ' × ' + l.qte : '')).join('\n') };
 }
+const modifsTxt = () => { const c = S.db.catalogue; return c.prixModif ? `Modifications après livraison : ${c.modifGratuites > 1 ? 'les ' + c.modifGratuites + ' premières sont GRATUITES' : 'la 1re modification est GRATUITE'}, ensuite ${fmtMoney(c.prixModif)} par modification.` : ''; };
 function resolveText(txt, d, c, k) {
   const m = { prenom: c.prenom || '', nom: c.nom || '', formule: k.formuleNom, total: fmtMoney(k.total), acompte: fmtMoney(k.acompte), acomptePct: d.acomptePct,
-    hebergement: k.heb.txt, paiement: k.paiement, validite: fmtDate(d.validite), numero: d.numero, couleurs: d.couleurs || 'à définir ensemble', signature: S.db.compte.prenom || '', options: k.optionsTxt };
+    hebergement: k.heb.txt, modifications: modifsTxt(), paiement: k.paiement, validite: fmtDate(d.validite), numero: d.numero, couleurs: d.couleurs || 'à définir ensemble', signature: S.db.compte.prenom || '', options: k.optionsTxt };
   return txt.replace(/\{(\w+)\}/g, (x, key) => (key in m ? m[key] : x));
 }
 function devisMessage(d, c, k) {
