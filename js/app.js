@@ -542,7 +542,8 @@ function vCommun() {
     box.append(h('section', { class: 'card glass' }, h('h2', {}, 'Équipe'),
       h('p', { class: 's' }, 'Réservé à Andy, Francesca et Younes. Seuls le nom du projet, le lien, la commande, l\'avancement et la livraison sont partagés — jamais les clients.'),
       h('div', { class: 'form' }, h('label', {}, 'E-mail', mail), h('label', {}, 'Mot de passe', pw), err,
-        h('div', { class: 'actions' }, ib('unlock', 'Se connecter', go(commun.login), 'pri'), ib('plus', 'Créer mon accès (première fois)', go(commun.signup))))));
+        h('div', { class: 'actions' }, ib('unlock', 'Se connecter', go(commun.login), 'pri')),
+        h('p', { class: 's' }, 'Pas encore d\'accès ? Demandez à Younes de créer votre compte équipe.'))));
     return box;
   }
   const liste = h('div', { class: 'list' });

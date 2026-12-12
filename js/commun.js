@@ -17,7 +17,10 @@ export const connected = () => !!sess?.access_token;
 async function auth(path, body) {
   const r = await fetch(base() + '/auth/v1/' + path, { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.msg || j.error_description || j.message || 'Connexion refusée.');
+  if (!r.ok) {
+    const m = String(j.msg || j.error_description || j.message || '');
+    throw new Error(/invalid login/i.test(m) ? 'E-mail ou mot de passe incorrect.' : /not confirmed/i.test(m) ? 'E-mail pas encore confirmé.' : /signups? not allowed/i.test(m) ? 'Les inscriptions sont fermées : demandez votre accès à Younes.' : 'Connexion refusée.');
+  }
   return j;
 }
 function keep(j, mail) {
