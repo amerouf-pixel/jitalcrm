@@ -169,20 +169,28 @@ async function persist() {
   const v = readVaults(); v[S.vid] = { v: 1, salt: S.salt, ...blob }; writeVaults(v);
 }
 async function openVault(id, pw) {
-  const vid = await sha256Hex(id), v = readVaults()[vid];
-  if (!v) throw new Error('x');
-  const key = await deriveKey(id, pw, v.salt);
-  const db = await decryptJson(key, v); // échoue si identifiant / mot de passe faux
-  Object.assign(S, { key, salt: v.salt, vid, db }); normalizeDb(); if (migrerProjetsBase()) await persist();
+  // Tolérant : majuscule/minuscule et espaces (le clavier iPhone met une majuscule au début) ne doivent pas bloquer.
+  const base = id.trim(), low = base.toLowerCase(), cap = low.charAt(0).toUpperCase() + low.slice(1);
+  const vaults = readVaults(); let derniere = null;
+  for (const ident of [...new Set([id, base, low, cap])]) {
+    const vid = await sha256Hex(ident), v = vaults[vid]; if (!v) continue;
+    for (const mdp of [...new Set([pw, pw.trim()])]) {
+      try {
+        const key = await deriveKey(ident, mdp, v.salt), db = await decryptJson(key, v);
+        Object.assign(S, { key, salt: v.salt, vid, db, ident }); S.pwSaisi = mdp; normalizeDb(); if (migrerProjetsBase()) await persist(); return;
+      } catch (e) { derniere = e; }
+    }
+  }
+  throw derniere || new Error('x');
 }
 async function createVault(id, pw, prenom, email) {
   const vid = await sha256Hex(id);
   if (readVaults()[vid]) throw new Error('Cet identifiant existe déjà sur cet appareil.');
-  S.vid = vid; S.salt = newSalt(); S.key = await deriveKey(id, pw, S.salt); S.db = emptyDb(prenom, email);
+  S.ident = id; S.pwSaisi = pw; S.vid = vid; S.salt = newSalt(); S.key = await deriveKey(id, pw, S.salt); S.db = emptyDb(prenom, email);
   await persist();
 }
 function lockNow() {
-  arreterPresence(); S.pw = null; S.key = null; S.db = null; S.vid = null; clearTimeout(S.idleTimer);
+  arreterPresence(); S.pw = null; S.pwSaisi = null; S.ident = null; S.key = null; S.db = null; S.vid = null; clearTimeout(S.idleTimer);
   $('#app').hidden = true; if ($('#dlg').open) $('#dlg').close();
   showLock();
 }
@@ -231,7 +239,7 @@ $('#lock-form').addEventListener('submit', async (e) => {
     }
     $('#lock').hidden = true; $('#app').hidden = false; armIdle();
     { const inv = sessionStorage.getItem('jital.invit'); if (inv && !/^#\/invitation\//.test(location.hash)) location.hash = inv; }
-    S.pw = pw; S.ident = id; route(); autoCommun();
+    S.pw = S.pwSaisi || pw; S.ident = S.ident || id; route(); autoCommun();
   } catch (ex) { err.textContent = ex.message; }
   finally { btn.disabled = false; }
 });
