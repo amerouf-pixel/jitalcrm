@@ -85,25 +85,30 @@ const DEFAULT_CATALOGUE = () => ({
   ],
   options: [{ id: 'seo', seo: true, nom: 'Référencement SEO (pour être trouvé sur Google)', prix: 60000 }],
 });
-const TEXTE_MODELE = `Bonjour {prenom},
+const TEXTE_MODELE = `Bonjour {prenom} 👋
 
-Suite à notre échange, voici notre proposition.
+{presentation}
 
-Ce qui est prévu :
+Merci pour votre confiance ! Suite à notre échange, voici votre proposition :
+
+✨ *Ce qui est prévu*
 {options}
 
-Couleurs et style : {couleurs}
-{hebergement}
-{modifications}
+🎨 Couleurs et style : {couleurs}
+🌐 {hebergement}
+🔧 {modifications}
 
-Prix du site : {total}
-{paiement}
+💰 *Prix du site : {total}*
+✅ {paiement}
 
-Cette offre est valable jusqu'au {validite}.
-Je reste à votre disposition pour toute question.
+⏳ Cette offre est valable jusqu'au {validite}.
 
-{signature}`;
-const TOKENS = ['prenom', 'formule', 'options', 'couleurs', 'hebergement', 'modifications', 'total', 'paiement', 'validite', 'signature'];
+Une question ? Répondez simplement à ce message, je suis là pour vous accompagner.
+
+À très bientôt,
+*{signature}*
+{entreprise}`;
+const TOKENS = ['prenom', 'presentation', 'entreprise', 'formule', 'options', 'couleurs', 'hebergement', 'modifications', 'total', 'paiement', 'validite', 'signature'];
 
 // Exemple « traitable » fourni à chaque nouveau compte : informations remplies, SANS prix.
 // L'adresse a été vérifiée sur le compte Vercel (projet « gabon-conect-services »).
@@ -932,15 +937,20 @@ function calc(d) {
   // L'hébergement est présenté à part du prix du site (comme sur la grille).
   const heb = f?.appli ? { txt: 'Hébergement payant ; frais Google Play et Apple à la charge du client.', court: '—' }
     : !f || d.hebergement === 'aucun' ? { txt: 'Hébergement : non inclus.', court: '—' }
-    : { txt: `Hébergement : 1re année OFFERTE (valeur ${fmtMoney(f.hebAn1)}), puis ${fmtMoney(f.hebAn2)} par an.`, court: 'offert 1 an, puis ' + fmtMoney(f.hebAn2) + ' / an' };
+    : { txt: `Hébergement : 1re année OFFERTE, puis ${fmtMoney(f.hebAn2)} par an.`, court: 'offert 1 an, puis ' + fmtMoney(f.hebAn2) + ' / an' };
   const paiement = d.acomptePct > 0 ? `Acompte de ${fmtMoney(acompte)} (${d.acomptePct} %) à la commande, le solde à la livraison.` : (cat.conditionPaiement || '');
   return { lignes, sous, remise: sous - total, total, acompte, heb, paiement, formuleNom: f?.nom || '',
     optionsTxt: lignes.map((l) => '• ' + l.lib + (l.qte > 1 ? ' × ' + l.qte : '')).join('\n') };
 }
 const modifsTxt = () => { const c = S.db.catalogue; return c.prixModif ? `Modifications après livraison : ${c.modifGratuites > 1 ? 'les ' + c.modifGratuites + ' premières sont GRATUITES' : 'la 1re modification est GRATUITE'}, ensuite ${fmtMoney(c.prixModif)} par modification.` : ''; };
+// Présentation personnelle en tête du devis (« 10JITAL » s'écrit avec un 1, un 0, puis JITAL).
+function presentation() {
+  const nom = S.db.compte.prenom || '', ent = S.db.catalogue.entreprise?.nom || APP_NAME;
+  return /^francesca$/i.test(nom.trim()) ? `C'est votre conseillère Francesca de chez ${ent}.` : `C'est ${nom || 'votre contact'} de chez ${ent}, votre contact pour ce projet.`;
+}
 function resolveText(txt, d, c, k) {
   const m = { prenom: c.prenom || '', nom: c.nom || '', formule: k.formuleNom, total: fmtMoney(k.total), acompte: fmtMoney(k.acompte), acomptePct: d.acomptePct,
-    hebergement: k.heb.txt, modifications: modifsTxt(), paiement: k.paiement, validite: fmtDate(d.validite), numero: d.numero, couleurs: d.couleurs || 'à définir ensemble', signature: S.db.compte.prenom || '', options: k.optionsTxt };
+    hebergement: k.heb.txt, modifications: modifsTxt(), paiement: k.paiement, validite: fmtDate(d.validite), numero: d.numero, couleurs: d.couleurs || 'à définir ensemble', signature: S.db.compte.prenom || '', options: k.optionsTxt, entreprise: S.db.catalogue.entreprise?.nom || APP_NAME, presentation: presentation() };
   return txt.replace(/\{(\w+)\}/g, (x, key) => (key in m ? m[key] : x));
 }
 function devisMessage(d, c, k) {

@@ -1,5 +1,5 @@
 // Service worker : mode hors ligne (l'application elle-même, jamais de données).
-const CACHE = 'jitalcrm-v21';
+const CACHE = 'jitalcrm-v22';
 const ASSETS = ['./', './index.html', './css/style.css', './js/app.js', './js/crypto.js', './js/icons.js', './js/drive.js', './js/config.js', './js/commun.js', './manifest.webmanifest', './icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
