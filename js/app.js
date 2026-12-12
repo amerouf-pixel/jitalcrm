@@ -464,6 +464,88 @@ function sectionTarifs() {
       applis.length ? h('span', {}, 'Applications : hébergement payant, frais Google Play et Apple à la charge du client.') : null));
 }
 
+// ---------- Francesca : saisie en vrac -> tri -> nouveau client + commande ----------
+const FR_CHAMPS = [['prenom', 'Prénom'], ['nom', 'Nom'], ['telephone', 'Téléphone'], ['email', 'E-mail'], ['adresse', 'Adresse']];
+function trierInfos(texte) {
+  const r = { prenom: '', nom: '', telephone: '', email: '', adresse: '', offre: '', notes: '' }, reste = [];
+  const lignes = String(texte || '').split(/\r?\n|;/).map((l) => l.trim()).filter(Boolean);
+  const cle = { prenom: /^(pr[ée]nom)$/i, nom: /^(nom|nom de famille)$/i, telephone: /^(t[ée]l[ée]?phone|t[ée]l|tel|mobile|whatsapp|num[ée]ro|n°)$/i, email: /^(e-?mail|mail|courriel)$/i,
+    adresse: /^(adresse|ville|quartier|lieu|livraison)$/i, offre: /^(offre|pack|projet|besoin|demande|commande)$/i };
+  for (let l of lignes) {
+    const m = l.match(/^([^:=\-]{2,20})\s*[:=]\s*(.+)$/);
+    if (m) { const k = Object.keys(cle).find((x) => cle[x].test(m[1].trim())); if (k) { r[k] = r[k] ? r[k] + ', ' + m[2].trim() : m[2].trim(); continue; } }
+    const mail = l.match(/[^\s@,]+@[^\s@,]+\.[^\s@,]+/);
+    if (mail && !r.email) { r.email = mail[0]; l = l.replace(mail[0], '').replace(/^[\s,:-]+|[\s,:-]+$/g, ''); if (!l) continue; }
+    const tel = l.match(/\+?\d[\d\s().\-]{6,}\d/);
+    if (tel && tel[0].replace(/\D/g, '').length >= 8 && !r.telephone) { r.telephone = tel[0].trim(); l = l.replace(tel[0], '').replace(/^[\s,:-]+|[\s,:-]+$/g, ''); if (!l) continue; }
+    reste.push(l);
+  }
+  const adr = /\b(rue|avenue|av\.?|bd|boulevard|quartier|immeuble|lot|route|villa|r[ée]sidence|libreville|casablanca|port-gentil|franceville|oyem|rabat|marrakech|ville|bp|b\.p)\b/i;
+  const autres = [];
+  for (const l of reste) {
+    if (!r.adresse && (adr.test(l) || /\d/.test(l) && /,/.test(l))) { r.adresse = l; continue; }
+    if (!r.nom && !r.prenom && /^[A-Za-zÀ-ÿ'’\-]+(\s+[A-Za-zÀ-ÿ'’\-]+){0,3}$/.test(l)) { const w = l.split(/\s+/); r.prenom = w[0]; r.nom = w.slice(1).join(' '); continue; }
+    autres.push(l);
+  }
+  // L'offre souhaitée : repérée par mots-clés, sinon laissée à choisir.
+  const texteBas = (r.offre + ' ' + lignes.join(' ')).toLowerCase();
+  r.offreId = '';
+  const f = S.db.catalogue.formules;
+  const num = (texteBas.match(/(?:pack|appli(?:cation)?)\s*([1-4])/) || [])[1];
+  const appli = /appli/.test(texteBas);
+  const parMot = [['landing', 'p1'], ['vitrine', appli ? 'a1' : 'p2'], ['boutique', 'p3'], ['premium', 'p4'], ['paiement en ligne', 'a3'], ['r[ée]servation', 'a2']].find(([k]) => new RegExp(k).test(texteBas));
+  const cand = num ? f.find((x) => x.id === (appli ? 'a' : 'p') + num) : parMot && f.find((x) => x.id === parMot[1]);
+  if (cand) r.offreId = cand.id;
+  r.notes = autres.join('\n');
+  return r;
+}
+function sectionFrancesca() {
+  const cfg = (S.db.reglages.franc ||= { vrac: '', trie: null, onglet: 'infos' });
+  const sauve = () => persist();
+  const corps = h('div', {});
+  const onglet = (id, lib, ic) => h('button', { type: 'button', class: 'tabbtn' + (cfg.onglet === id ? ' on' : ''), onclick: () => { cfg.onglet = id; dessine(); sauve(); } }, ico(ic, 16), lib);
+  function dessine() {
+    const bar = h('div', { class: 'tabbar' }, onglet('infos', 'Informations', 'pen'), onglet('trie', 'Trié', 'check'));
+    if (cfg.onglet === 'infos') {
+      const ta = h('textarea', { class: 'fr-vrac', placeholder: 'Collez ici tout ce que vous savez du client, dans le désordre : nom, prénom, adresse, téléphone, e-mail, ce qu\'il souhaite…', 'aria-label': 'Informations du client en vrac', value: cfg.vrac || '', oninput: (e) => { cfg.vrac = e.target.value; }, onblur: sauve });
+      corps.replaceChildren(ta, h('div', { class: 'actions' },
+        ib('check', 'Trier : classer les informations', () => { if (!(cfg.vrac || '').trim()) return toast('Écrivez d\'abord les informations du client.'); cfg.trie = trierInfos(cfg.vrac); cfg.onglet = 'trie'; dessine(); sauve(); }, 'pri'),
+        ib('trash', 'Tout effacer', () => { cfg.vrac = ''; ta.value = ''; sauve(); }, 'quiet')));
+    } else {
+      const t = cfg.trie;
+      if (!t) { corps.replaceChildren(h('div', { class: 'empty' }, ico('check', 28), h('p', { class: 's' }, 'Rien à classer pour le moment : saisissez les informations puis cliquez sur Trier.'))); }
+      else {
+        const champ = (k, lab, type = 'text') => h('label', {}, lab, h('input', { type, value: t[k] || '', 'aria-label': lab, oninput: (e) => { t[k] = e.target.value; }, onblur: sauve }));
+        const sel = h('select', { 'aria-label': 'Offre souhaitée', onchange: (e) => { t.offreId = e.target.value; sauve(); } },
+          h('option', { value: '' }, 'À définir'), S.db.catalogue.formules.map((f) => h('option', { value: f.id, selected: f.id === t.offreId ? true : null }, f.nom)));
+        const notes = h('textarea', { 'aria-label': 'Autres informations', value: t.notes || '', oninput: (e) => { t.notes = e.target.value; }, onblur: sauve });
+        corps.replaceChildren(h('div', { class: 'form fr-form' },
+          champ('prenom', 'Prénom'), champ('nom', 'Nom'), champ('telephone', 'Téléphone', 'tel'), champ('email', 'E-mail', 'email'),
+          h('label', { class: 'full' }, 'Adresse', h('input', { value: t.adresse || '', 'aria-label': 'Adresse', oninput: (e) => { t.adresse = e.target.value; }, onblur: sauve })),
+          h('label', { class: 'full' }, 'Offre souhaitée (sans tarif)', sel), h('label', { class: 'full' }, 'Autres informations', notes)),
+          h('div', { class: 'actions' }, ib('send', 'Envoyer : créer le client et sa commande', envoyer, 'ok')));
+      }
+    }
+    holder.replaceChildren(bar, corps);
+  }
+  async function envoyer() {
+    const t = cfg.trie; if (!t) return;
+    if (!(t.prenom || t.nom || '').trim()) return toast('Indiquez au moins un prénom ou un nom.');
+    const f = S.db.catalogue.formules.find((x) => x.id === t.offreId), offre = f ? f.nom : 'Offre à définir';
+    const c = { id: uid(), prenom: (t.prenom || '').trim(), nom: (t.nom || '').trim(), telephone: (t.telephone || '').trim(), email: (t.email || '').trim(), site: '', adresse: (t.adresse || '').trim(),
+      statut: 'Prospect', notes: (t.notes || '').trim(), creeLe: today(), commandes: [], messages: [] };
+    const n = S.db.clients.reduce((a, x) => a + (x.commandes || []).length, 0) + 1;
+    c.commandes.push({ id: uid(), numero: 'CMD-' + String(n).padStart(3, '0'), montant: 0, description: offre, dateCommande: today(), livraison: '', statut: 'prep', suivi: '' });
+    S.db.clients.push(c);
+    S.db.projets.push({ id: uid(), clientId: c.id, nom: offre + ' – ' + fullName(c), url: '', statut: 'a_chiffrer', prix: 0, etape: 'brief', commande: 'passee', livraison: 'a_livrer', notes: '' });
+    cfg.vrac = ''; cfg.trie = null; cfg.onglet = 'infos';
+    await persist(); toast('Nouveau client et nouvelle commande créés ✔'); location.hash = '#/client/' + c.id;
+  }
+  const holder = h('div', {});
+  dessine();
+  return h('section', { class: 'card glass fr-card' }, h('h2', {}, 'Francesca'), holder);
+}
+
 function vAccueil() {
   $('#top-title').textContent = 'Bonjour ' + (S.db.compte.prenom || '') + ' 👋';
   const orders = allOrders(), enCours = orders.filter((o) => o.statut !== 'liv'), mois = today().slice(0, 7);
@@ -477,6 +559,7 @@ function vAccueil() {
   return h('div', {},
     h('div', { class: 'grid stats' }, stat('users', '', S.db.clients.length, 'Clients', '#/clients'), stat('file', 'gold', devisAttente, 'Devis en attente', '#/devis'),
       stat('package', 'pri', enCours.length, 'Commandes en cours', '#/commandes'), stat('alert', 'dng', orders.filter((o) => o.statut === 'pb').length, 'À surveiller', '#/commandes'), stat('chat', 'ok', msgMois, 'Messages ce mois', '#/clients')),
+    h('div', { style: 'height:14px' }), sectionFrancesca(), h('div', { style: 'height:14px' }),
     h('div', { class: 'grid two' },
       h('section', { class: 'card glass' }, h('h2', {}, h('span', {}, 'Projets à traiter'), ib('plus', 'Nouveau client', newClient, 'pri sm')),
         aChiffrer.length ? h('div', { class: 'list' }, aChiffrer.map((p) => projetRow(p, getClient(p.clientId) || {}))) : h('div', { class: 'empty' }, ico('globe', 28), ib('plus', 'Ajouter un premier client', newClient, 'pri'))),

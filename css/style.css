@@ -298,3 +298,13 @@ table.tarifs tbody tr:last-child td { border-bottom: 0; }
   .presence-top { display: flex; flex-direction: row; width: auto; margin: 0; padding: 0; border: 0; gap: 10px; order: 3; flex-basis: 100%; }
   .presence-top .pres { font-size: .66rem; }
 }
+
+/* Francesca : saisie en vrac / trié */
+.fr-card h2{margin-bottom:10px}
+.tabbar{display:flex;gap:6px;margin-bottom:12px;border-bottom:1px solid #c9d2e6}
+.tabbtn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:0;border-bottom:3px solid transparent;background:none;font:inherit;font-weight:650;color:var(--muted);cursor:pointer}
+.tabbtn.on{color:#2a4fb8;border-bottom-color:#2a4fb8}
+.fr-vrac{min-height:140px;width:100%}
+.fr-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fr-form .full{grid-column:1/-1}
+.fr-card .actions{margin-top:12px}
+@media(max-width:560px){.fr-form{grid-template-columns:1fr}}
