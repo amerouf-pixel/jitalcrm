@@ -285,3 +285,4 @@ table.tarifs td.pr { font-weight: 700; white-space: nowrap; color: #1b3fa8; }
 table.tarifs tbody tr:last-child td { border-bottom: 0; }
 .tarif-pied { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: .78rem; color: var(--muted); }
 .grid.two.compact .empty { padding: 14px; } .grid.two.compact .list { max-height: 220px; overflow: auto; }
+.note-proj { white-space: pre-wrap; margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

@@ -129,6 +129,28 @@ const emptyDb = (prenom, email) => {
     reglages: { verrouMinutes: 5, driveDernier: null },
   };
 };
+// Projets de départ de Younes : Gabon Connect Service et Booking Airlines (une seule fois, uniquement pour son compte).
+const INFO_PROJET = 'Projet créé et publié sur Vercel. Première étape (Brief) : commande en cours, on attend le retour du client.';
+function migrerProjetsBase() {
+  const d = S.db; d.reglages ||= {};
+  if (d.reglages.projetsBase1 || String(d.compte?.prenom || '').trim().toLowerCase() !== 'younes') return false;
+  const base = [
+    { nom: 'Gabon Connect Service', url: 'https://gabon-conect.vercel.app', adresse: 'Libreville, Gabon',
+      notes: `${INFO_PROJET}\nSite « Gabon Conect Services — la connexion qui vous propulse » : services complets, solutions efficaces, résultats concrets à Libreville, Gabon.\nCode : GitHub amerouf-pixel/gabon-conect-services · Vercel : gabon-conect-services.` },
+    { nom: 'Booking Airlines', url: 'https://booking-airlines.vercel.app', adresse: '',
+      notes: `${INFO_PROJET}\nCode : GitHub amerouf-pixel/booking-airlines · Vercel : booking-airlines.` },
+  ];
+  for (const b of base) {
+    let p = d.projets.find((x) => (x.nom || '').toLowerCase() === b.nom.toLowerCase()), c = p && d.clients.find((x) => x.id === p.clientId);
+    if (!p) {
+      c = { id: uid(), prenom: b.nom, nom: '', telephone: '', email: '', site: b.url, adresse: b.adresse, statut: 'Prospect', notes: '', creeLe: today(), commandes: [], messages: [] };
+      d.clients.push(c); p = { id: uid(), clientId: c.id, nom: b.nom, prix: 0, statut: 'a_chiffrer' }; d.projets.push(p);
+    }
+    Object.assign(p, { exemple: false, url: b.url, statut: p.statut === 'conclu' ? 'conclu' : 'a_chiffrer', etape: 'brief', commande: 'passee', livraison: 'a_livrer', notes: b.notes });
+    if (c) Object.assign(c, { exemple: false, site: b.url, adresse: c.adresse || b.adresse, notes: b.notes });
+  }
+  d.reglages.projetsBase1 = true; return true;
+}
 function normalizeDb() {
   const d = S.db;
   d.clients ||= []; d.projets ||= []; d.devis ||= []; d.notes ||= []; d.prospects ||= [];
@@ -151,7 +173,7 @@ async function openVault(id, pw) {
   if (!v) throw new Error('x');
   const key = await deriveKey(id, pw, v.salt);
   const db = await decryptJson(key, v); // échoue si identifiant / mot de passe faux
-  Object.assign(S, { key, salt: v.salt, vid, db }); normalizeDb();
+  Object.assign(S, { key, salt: v.salt, vid, db }); normalizeDb(); if (migrerProjetsBase()) await persist();
 }
 async function createVault(id, pw, prenom, email) {
   const vid = await sha256Hex(id);
@@ -437,7 +459,7 @@ function projetRow(p, c) {
     h('div', { class: 'grow' },
       h('div', { class: 't' }, p.nom, p.exemple && h('span', { class: 'tag-ex' }, 'exemple')),
       h('div', { class: 's' }, url ? h('a', { class: 'lnk', href: url, target: '_blank', rel: 'noopener noreferrer', title: 'Ouvrir le site en ligne' }, hostOf(url)) : 'Pas encore en ligne', ' · ', p.prix > 0 ? fmtMoney(p.prix) : 'prix à fixer'),
-      avancement(p), p.notes && h('div', { class: 's', style: 'white-space:pre-wrap;margin-top:6px;color:var(--ink-2,inherit)' }, '📝 ' + p.notes)),
+      avancement(p), p.notes && h('div', { class: 's note-proj', title: 'Cliquer sur le crayon pour lire ou modifier la note' }, '📝 ' + p.notes)),
     h('span', { class: 'pill ' + p.statut, title: p.statut === 'conclu' ? 'Marché conclu : destiné à toute l\'équipe (espace commun)' : 'Reste privé tant que le client n\'a pas confirmé' }, PROJET_STATUTS[p.statut] || PROJET_STATUTS.a_chiffrer),
     h('div', { class: 'actions' }, ib('pen', p.notes ? 'Modifier ou supprimer la note du projet' : 'Ajouter une note au projet', () => noteProjet(p), 'sm'), ib('edit', 'Modifier le projet', () => editProjet(c, p), 'sm'), p.statut !== 'conclu' && ib('check', 'Marquer comme conclu (vendu)', () => conclure(c, p), 'ok sm')));
 }
