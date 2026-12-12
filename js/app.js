@@ -75,13 +75,13 @@ const DEFAULT_CATALOGUE = () => ({
   acomptePct: 0, validiteJours: 30,
   conditionPaiement: 'Vous ne payez que si vous êtes satisfait.',
   formules: [
-    { id: 'p1', ic: 'globe', nom: 'Pack 1 – Landing Page', contenu: 'photos + prix, bouton WhatsApp', prix: 75000, pagesMin: 1, pagesMax: 1, hebAn1: 15000, hebMois: 1250, hebAn2: 15000, delai: 0 },
-    { id: 'p2', ic: 'layers', nom: 'Pack 2 – Site Vitrine', contenu: 'Accueil, Produits, À propos, Contact', prix: 120000, pagesMin: 3, pagesMax: 5, hebAn1: 24000, hebMois: 2500, hebAn2: 25000, delai: 0 },
-    { id: 'p3', ic: 'cart', nom: 'Pack 3 – Boutique en ligne', contenu: 'Catalogue + panier, commande via WhatsApp', prix: 200000, pagesMin: 0, pagesMax: 0, hebAn1: 33000, hebMois: 3500, hebAn2: 35000, delai: 0 },
-    { id: 'p4', ic: 'star', nom: 'Pack 4 – Site Premium', contenu: 'Pack 3 + blog + galerie + référencement Google inclus', prix: 300000, pagesMin: 0, pagesMax: 0, hebAn1: 42000, hebMois: 4500, hebAn2: 45000, delai: 0, seoInclus: true },
-  { id: 'a1', ic: 'globe', appli: true, nom: 'Appli 1 – Web seule / Vitrine', contenu: 'le client regarde le catalogue, clique sur le bouton WhatsApp et commande en parlant à quelqu\'un sur WhatsApp', prix: 300000, prixDh: 5000, pagesMin: 0, pagesMax: 0, hebAn1: 0, hebMois: 0, hebAn2: 0, delai: 0 },
-  { id: 'a2', ic: 'cart', appli: true, nom: 'Appli 2 – Réservation / Commande', contenu: 'le client cherche, met dans le panier, met son nom et son adresse, choisit livraison ou retrait, clique sur Commander. Paiement à côté : espèces ou transfert', prix: 550000, prixDh: 9000, pagesMin: 0, pagesMax: 0, hebAn1: 0, hebMois: 0, hebAn2: 0, delai: 0 },
-  { id: 'a3', ic: 'star', appli: true, nom: 'Appli 3 – Complète avec paiement', contenu: 'tout du Pack 2 + paiement en ligne dans l\'appli (Airtel Money / Moov Money / carte) + suivi : Reçue > Préparée > En livraison > Livrée', prix: 900000, prixDh: 15000, pagesMin: 0, pagesMax: 0, hebAn1: 0, hebMois: 0, hebAn2: 0, delai: 0 },
+    { id: 'p1', ic: 'globe', nom: 'Pack 1 – Landing Page', contenu: 'photos + prix, bouton WhatsApp', prix: 75000, pagesMin: 1, pagesMax: 1, hebAn1: 15000, hebAn2: 15000, delai: 0 },
+    { id: 'p2', ic: 'layers', nom: 'Pack 2 – Site Vitrine', contenu: 'Accueil, Produits, À propos, Contact', prix: 120000, pagesMin: 3, pagesMax: 5, hebAn1: 24000, hebAn2: 25000, delai: 0 },
+    { id: 'p3', ic: 'cart', nom: 'Pack 3 – Boutique en ligne', contenu: 'Catalogue + panier, commande via WhatsApp', prix: 200000, pagesMin: 0, pagesMax: 0, hebAn1: 33000, hebAn2: 35000, delai: 0 },
+    { id: 'p4', ic: 'star', nom: 'Pack 4 – Site Premium', contenu: 'Pack 3 + blog + galerie + référencement Google inclus', prix: 300000, pagesMin: 0, pagesMax: 0, hebAn1: 42000, hebAn2: 45000, delai: 0, seoInclus: true },
+  { id: 'a1', ic: 'globe', appli: true, nom: 'Appli 1 – Web seule / Vitrine', contenu: 'le client regarde le catalogue, clique sur le bouton WhatsApp et commande en parlant à quelqu\'un sur WhatsApp', prix: 300000, prixDh: 5000, pagesMin: 0, pagesMax: 0, hebAn1: 0, hebAn2: 0, delai: 0 },
+  { id: 'a2', ic: 'cart', appli: true, nom: 'Appli 2 – Réservation / Commande', contenu: 'le client cherche, met dans le panier, met son nom et son adresse, choisit livraison ou retrait, clique sur Commander. Paiement à côté : espèces ou transfert', prix: 550000, prixDh: 9000, pagesMin: 0, pagesMax: 0, hebAn1: 0, hebAn2: 0, delai: 0 },
+  { id: 'a3', ic: 'star', appli: true, nom: 'Appli 3 – Complète avec paiement', contenu: 'tout du Pack 2 + paiement en ligne dans l\'appli (Airtel Money / Moov Money / carte) + suivi : Reçue > Préparée > En livraison > Livrée', prix: 900000, prixDh: 15000, pagesMin: 0, pagesMax: 0, hebAn1: 0, hebAn2: 0, delai: 0 },
   ],
   options: [{ id: 'seo', seo: true, nom: 'Référencement SEO (pour être trouvé sur Google)', prix: 60000 }],
 });
@@ -158,7 +158,7 @@ function normalizeDb() {
   if (d.catalogue.v !== 2 && !d.catalogue.valide) d.catalogue = DEFAULT_CATALOGUE();
   if (d.catalogue.tarifsV !== 3) {
     const nv = DEFAULT_CATALOGUE();
-    for (const f of nv.formules.filter((x) => !x.appli)) { const e = d.catalogue.formules.find((x) => x.id === f.id); if (e) Object.assign(e, { hebAn1: f.hebAn1, hebMois: f.hebMois, hebAn2: f.hebAn2 }); }
+    for (const f of nv.formules.filter((x) => !x.appli)) { const e = d.catalogue.formules.find((x) => x.id === f.id); if (e) Object.assign(e, { hebAn1: f.hebAn1, hebAn2: f.hebAn2 }); }
     Object.assign(d.catalogue, { tarifsV: 3, majLe: nv.majLe, modifGratuites: 1, prixModif: 2000 });
   }
   if (!d.catalogue.appsAjoutees) { for (const f of DEFAULT_CATALOGUE().formules.filter((x) => x.appli)) if (!d.catalogue.formules.some((x) => x.id === f.id)) d.catalogue.formules.push(f); d.catalogue.appsAjoutees = true; }
@@ -443,7 +443,7 @@ function sectionTarifs() {
   const table = (titre, liste, avecHeb) => h('div', { class: 'tarif-bloc' }, h('h3', {}, titre),
     h('table', { class: 'tarifs' }, h('thead', {}, h('tr', {}, h('th', {}, 'Pack'), h('th', {}, 'Prix'), avecHeb && h('th', {}, 'Hébergement (1re année offerte)'))),
       h('tbody', {}, liste.map((f) => h('tr', {}, h('td', {}, nomCourt(f.nom)), h('td', { class: 'pr' }, fmtMoney(f.prix)),
-        avecHeb && h('td', {}, f.hebAn2 ? 'puis ' + fmtMoney(f.hebAn2) + ' / an · ' + fmtMoney(f.hebMois) + ' / mois' : '—'))))));
+        avecHeb && h('td', {}, f.hebAn2 ? 'puis ' + fmtMoney(f.hebAn2) + ' / an' : '—'))))));
   const seo = cat.options.find((o) => o.seo);
   return h('section', { class: 'card glass tarifs-card' },
     h('h2', {}, h('span', {}, 'Tarifs en vigueur', cat.majLe && h('span', { class: 'maj' }, ' · mis à jour le ' + fmtDate(cat.majLe))), ib('tag', 'Modifier mes tarifs', () => (location.hash = '#/tarifs'), 'sm')),
@@ -774,8 +774,7 @@ function calc(d) {
   // L'hébergement est présenté à part du prix du site (comme sur la grille).
   const heb = f?.appli ? { txt: 'Hébergement payant ; frais Google Play et Apple à la charge du client.', court: '—' }
     : !f || d.hebergement === 'aucun' ? { txt: 'Hébergement : non inclus.', court: '—' }
-    : d.hebergement === 'mensuel' ? { txt: `Hébergement : 1re année OFFERTE, puis ${fmtMoney(f.hebMois)} par mois.`, court: 'offert 1 an, puis ' + fmtMoney(f.hebMois) + ' / mois' }
-    : { txt: `Hébergement : 1re année OFFERTE (valeur ${fmtMoney(f.hebAn1)}), puis ${fmtMoney(f.hebAn2)} par an (soit ${fmtMoney(Math.round(f.hebAn2 / 12))} par mois).`, court: 'offert 1 an, puis ' + fmtMoney(f.hebAn2) + ' / an' };
+    : { txt: `Hébergement : 1re année OFFERTE (valeur ${fmtMoney(f.hebAn1)}), puis ${fmtMoney(f.hebAn2)} par an.`, court: 'offert 1 an, puis ' + fmtMoney(f.hebAn2) + ' / an' };
   const paiement = d.acomptePct > 0 ? `Acompte de ${fmtMoney(acompte)} (${d.acomptePct} %) à la commande, le solde à la livraison.` : (cat.conditionPaiement || '');
   return { lignes, sous, remise: sous - total, total, acompte, heb, paiement, formuleNom: f?.nom || '',
     optionsTxt: lignes.map((l) => '• ' + l.lib + (l.qte > 1 ? ' × ' + l.qte : '')).join('\n') };
@@ -859,7 +858,7 @@ function vDevis(id) {
         h('div', { class: 'stepper', style: 'margin-bottom:14px' }, ib('minus', 'Moins de pages', () => { d.pages = Math.max(f.pagesMin || 1, d.pages - 1); redraw(); }, 'sm'), h('b', {}, d.pages),
           ib('plus', 'Plus de pages', () => { d.pages = Math.min(f.pagesMax, d.pages + 1); redraw(); }, 'sm'))] : null,
       !f?.appli && h('div', { class: 'seg-label' }, 'Hébergement'),
-      !f?.appli && h('div', { class: 'seg' }, [['aucun', 'x', 'Sans hébergement'], ['annuel', 'cloudUp', 'Hébergement à l\'année (1er mois offert)'], ['mensuel', 'clock', 'Hébergement au mois (1er mois offert)']]
+      !f?.appli && h('div', { class: 'seg' }, [['aucun', 'x', 'Sans hébergement'], ['annuel', 'cloudUp', 'Avec hébergement (1re année offerte)']]
         .map(([v, icn, l]) => ib(icn, l, () => { d.hebergement = v; redraw(); }, d.hebergement === v ? 'on' : ''))),
       h('div', { class: 'seg-label' }, 'Options'),
       h('div', { class: 'list', style: 'margin-bottom:14px' }, cat.options.filter((o) => !(o.seo && f?.seoInclus)).map((o) => {
@@ -950,10 +949,10 @@ function vCatalogue() {
     h('section', { class: 'card glass' }, h('h2', {}, 'Mon entreprise'), h('div', { class: 'form-grid' }, txt(w.entreprise, 'nom', 'Nom affiché sur les devis'), txt(w.entreprise, 'contact', 'Contact / villes'),
       num(w, 'acomptePct', 'Acompte par défaut (%) — 0 = paiement après satisfaction'), num(w, 'validiteJours', 'Validité du devis (jours)'), txt(w, 'conditionPaiement', 'Phrase de paiement (si pas d\'acompte)', 'full'))),
     h('div', { style: 'height:14px' }),
-    h('section', { class: 'card glass' }, h('h2', {}, 'Packs', ib('plus', 'Ajouter un pack', () => { w.formules.push({ id: uid(), ic: 'globe', nom: 'Nouveau pack', contenu: '', prix: 0, pagesMin: 0, pagesMax: 0, hebAn1: 0, hebMois: 0, hebAn2: 0, delai: 0 }); draw(); }, 'pri sm')),
+    h('section', { class: 'card glass' }, h('h2', {}, 'Packs', ib('plus', 'Ajouter un pack', () => { w.formules.push({ id: uid(), ic: 'globe', nom: 'Nouveau pack', contenu: '', prix: 0, pagesMin: 0, pagesMax: 0, hebAn1: 0, hebAn2: 0, delai: 0 }); draw(); }, 'pri sm')),
       w.formules.map((f) => h('div', { class: 'cat-row', style: 'display:block' },
         h('div', { class: 'form-grid' }, txt(f, 'nom', 'Nom du pack'), num(f, 'prix', 'Prix du site (FCFA)'), txt(f, 'contenu', 'Contenu', 'full'),
-          num(f, 'pagesMin', 'Pages min (0 = sans choix)'), num(f, 'pagesMax', 'Pages max'), num(f, 'hebAn1', 'Hébergement 1re année (FCFA)'), num(f, 'hebMois', 'Hébergement par mois (FCFA)'), num(f, 'hebAn2', 'Hébergement par an dès la 2e année (FCFA)'),
+          num(f, 'pagesMin', 'Pages min (0 = sans choix)'), num(f, 'pagesMax', 'Pages max'), num(f, 'hebAn1', 'Hébergement 1re année (FCFA)'), num(f, 'hebAn2', 'Hébergement par an dès la 2e année (FCFA)'),
           h('label', {}, 'Référencement Google inclus', h('select', { onchange: (e) => (f.seoInclus = e.target.value === '1') }, h('option', { value: '0', selected: !f.seoInclus }, 'Non'), h('option', { value: '1', selected: !!f.seoInclus }, 'Oui')))),
         h('div', { class: 'actions', style: 'justify-content:flex-end' }, ib('trash', 'Supprimer ce pack', () => { w.formules = w.formules.filter((x) => x !== f); draw(); }, 'dng sm'))))),
     h('div', { style: 'height:14px' }),
